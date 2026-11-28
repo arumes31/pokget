@@ -75,28 +75,17 @@ Linux bind mounts. Do not solve permission errors by running the app privileged.
 | PostgreSQL | `./data/postgres` | `./data/postgres` |
 | Catalog images | `./data/catalog-images` | `./data/catalog-images` |
 | App cache/failure log | `./data/cache` | `./data/cache` |
-| Ollama model cache | Compose-managed `ollama_data` volume | `./data/ollama` |
 
-Switching Compose files does not migrate the model cache. Keep database backups,
+Keep database backups,
 the session key, and any required stored assets together. `docker compose down -v`
-removes named volumes, including the source stack's downloaded models; avoid it
-for routine upgrades. No database reset is needed to change detection settings.
+removes named volumes; avoid it for routine upgrades. No database reset is needed to change detection settings.
 
 ### Local-only text model
 
-Keep `LLM_BASE_URL=` empty, then run:
-
-```sh
-docker compose up -d pokget_ollama
-docker compose exec pokget_ollama ollama pull qwen2.5:1.5b
-docker compose up -d --build pokget_app
-```
-
-The app also attempts background setup of its configured text model, but an
-explicit pull makes download errors visible before scanning. The text model only
-suggests binder names; card recognition itself runs through the Claude detector.
-With the GHCR stack, add `-f docker-compose.ghcr.yml` to every command and use
-`pull`/`up -d` instead of `--build` when updating the app.
+The Compose files no longer ship an Ollama service. Keep `LLM_BASE_URL=` empty and
+point `OLLAMA_HOST` at an Ollama instance you run yourself, then pull the model there
+(`ollama pull qwen2.5:1.5b`). The text model only suggests binder names; card
+recognition itself runs through the Claude detector.
 
 ## Important controls
 
