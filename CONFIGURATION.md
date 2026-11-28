@@ -137,7 +137,7 @@ For a native app connecting to the bundled Compose database, use
 `DB_HOST=localhost`, `DB_PORT=5433`; for a separately installed database use its
 actual port (often 5432). Use `DB_SSLMODE` appropriate to that server. Set
 `OLLAMA_HOST=http://localhost:11434` for native local Ollama. Docker service
-names such as `pokget_ollama` do not resolve outside the Compose network.
+names such as `pokget_db` do not resolve outside the Compose network.
 `MIGRATIONS_PATH=migrations` is relative to the working directory.
 
 ## Troubleshooting and privacy
@@ -150,7 +150,7 @@ names such as `pokget_ollama` do not resolve outside the Compose network.
   Without it scans return "Card recognition is not configured on this server"
   instead of guessing a card.
 - **Model unavailable / timeout:** check the configured endpoint and
-  `docker compose exec pokget_ollama ollama list`. Pull the exact configured tag.
+  run `ollama list` on the `OLLAMA_HOST` machine. Pull the exact configured tag.
   A timeout preserves local review candidates; it is not a successful model match.
 - **Wrong or missing language/printing:** check catalog sync coverage and active
   localized records. UI English/German settings do not change the card language.
