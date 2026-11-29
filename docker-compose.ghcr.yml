@@ -34,6 +34,7 @@ services:
       - LLM_BASE_URL=${LLM_BASE_URL:-}
       - LLM_MODEL=${LLM_MODEL:-}
       - LLM_API=${LLM_API:-}
+      - OLLAMA_HOST=${OLLAMA_HOST:-}
       - LLM_MAX_TOKENS=${LLM_MAX_TOKENS:-1024}
       - SESSION_KEY=${SESSION_KEY}
       - LOG_FORMAT=${LOG_FORMAT:-text}

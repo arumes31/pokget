@@ -156,9 +156,10 @@ names such as `pokget_db` do not resolve outside the Compose network.
   localized records. UI English/German settings do not change the card language.
 - **Permission denied on cache/images:** fix ownership of the two writable bind
   mounts. Do not disable read-only filesystem or privilege restrictions.
-- **Database/Ollama exposure:** the Compose files publish PostgreSQL (5433) and
-  Ollama (11434) on `127.0.0.1` only, for native tools on the same host. Do not
-  widen these bindings; Ollama is not an authenticated API.
+- **Database/Ollama exposure:** the Compose files publish PostgreSQL (5433) on
+  `127.0.0.1` only, for native tools on the same host. Do not widen that binding.
+  Ollama is not an authenticated API: bind your own instance to localhost or a
+  firewalled network that only the app can reach.
 - **Private scans:** every scan uploads the cropped photo; nothing is recognized
   on the device. The Claude detector receives the photo; a configured primary LLM
   endpoint receives binder-name prompts. Choose only trusted endpoints and keep API keys

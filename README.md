@@ -25,7 +25,7 @@ PostgreSQL.
 | :--- | :--- |
 | 📷 **Scanner** | Full-screen mobile camera HUD. The cropped card goes to the server, where the Claude detector reads title, set, collector number and variant and matches them against the catalog. Uncatalogued cards get a synthetic record with market search links. |
 | 📚 **Catalog** | A local, versioned catalog of 30 trading card games in up to eight languages, imported from free public sources without API keys. |
-| 💶 **Prices** | Daily bulk prices from Scryfall, TCGdex, YGOPRODeck and TCGCSV, hourly refresh for tracked cards, price history with 24h/7d change, and a per-account EUR/USD toggle. |
+| 💶 **Prices** | Daily bulk prices from Scryfall, YGOPRODeck and TCGCSV, per-card TCGdex prices for Pokémon, hourly refresh for tracked cards, price history with 24h/7d change, and a per-account EUR/USD toggle. |
 | 📐 **Centering** | **Scan → Measure** compares a card's borders with PSA, BGS, CGC, SGC, TAG and ACE thresholds, entirely in the browser. See [the Measure guide](MEASURE.md). |
 | 🎮 **Progress** | XP for cards, scans and trades, ranks from `Novice Collector` to `Vault Master`, and set completion tracking. |
 | 🌗 **Display** | Light, Dark and System themes; English or German interface. Choices are saved in the browser. |
@@ -200,12 +200,13 @@ so short-window ETA is an estimate, not a stable completion promise.
 | Source | Games | Currencies |
 | :--- | :--- | :--- |
 | Scryfall | Magic (incl. foil and etched) | USD, EUR |
-| TCGdex | Pokémon, per card | Cardmarket EUR, TCGplayer USD |
+| TCGdex | Pokémon, per card (hourly backfill, not a bulk export) | Cardmarket EUR, TCGplayer USD |
 | YGOPRODeck | Yu-Gi-Oh! | USD, EUR |
 | TCGCSV | the TCGplayer categories in `internal/service/price_bulk.go` | USD |
 
 EUR for TCGplayer-only cards comes from the daily ECB rate and is marked as estimated.
-Altered and Duel Masters have no marketplace with public prices. Bulk exports run at
+Altered and Duel Masters have no marketplace with public prices. Bulk exports (Scryfall,
+YGOPRODeck, TCGCSV) run at
 startup and every `PRICE_BULK_INTERVAL_HOURS` (default 24); tracked cards refresh every
 `PRICE_SYNC_INTERVAL_MINUTES` (default 60). `go run ./cmd/pricegaps` reports coverage per
 game, language and rarity.

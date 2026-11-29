@@ -42,7 +42,8 @@ RUN apk add --no-cache \
     freetype \
     harfbuzz \
     ca-certificates \
-    ttf-freefont
+    ttf-freefont \
+    && apk upgrade --no-cache
 
 RUN addgroup -S -g 10001 pokget \
     && adduser -S -D -H -u 10001 -G pokget pokget \
