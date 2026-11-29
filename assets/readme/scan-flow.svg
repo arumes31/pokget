@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+  <title id="title">How a scan works</title>
+  <desc id="desc">The phone camera crops the card and uploads it. The server asks Claude Vision for title, set and collector number, matches that against the local catalog with a perceptual-hash tie-break, then attaches the market price from Scryfall, TCGdex, YGOPRODeck or TCGCSV.</desc>
+
+  <rect width="1200" height="300" rx="26" fill="#171821"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+    <g id="step-capture" transform="translate(48 70)">
+      <rect width="246" height="160" rx="16" fill="#23232e" stroke="#454350"/>
+      <text x="24" y="44" fill="#b8a6e6" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">01 · PHONE</text>
+      <text x="24" y="86" fill="#ffffff" font-size="26" font-weight="700">Capture</text>
+      <text x="24" y="120" fill="#e2e4eb" font-size="20">HUD crops the card</text>
+      <text x="24" y="146" fill="#e2e4eb" font-size="20">and uploads it</text>
+    </g>
+    <g id="step-detect" transform="translate(338 70)">
+      <rect width="246" height="160" rx="16" fill="#23232e" stroke="#454350"/>
+      <text x="24" y="44" fill="#b8a6e6" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">02 · SERVER</text>
+      <text x="24" y="86" fill="#ffffff" font-size="26" font-weight="700">Read</text>
+      <text x="24" y="120" fill="#e2e4eb" font-size="20">Claude Vision reads</text>
+      <text x="24" y="146" fill="#e2e4eb" font-size="20">title, set, number</text>
+    </g>
+    <g id="step-match" transform="translate(628 70)">
+      <rect width="246" height="160" rx="16" fill="#23232e" stroke="#454350"/>
+      <text x="24" y="44" fill="#b8a6e6" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">03 · CATALOG</text>
+      <text x="24" y="86" fill="#ffffff" font-size="26" font-weight="700">Match</text>
+      <text x="24" y="120" fill="#e2e4eb" font-size="20">exact printing, pHash</text>
+      <text x="24" y="146" fill="#e2e4eb" font-size="20">breaks the ties</text>
+    </g>
+    <g id="step-price" transform="translate(918 70)">
+      <rect width="234" height="160" rx="16" fill="#593997"/>
+      <text x="24" y="44" fill="#e9e1fb" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="18">04 · VAULT</text>
+      <text x="24" y="86" fill="#ffffff" font-size="26" font-weight="700">Price</text>
+      <text x="24" y="120" fill="#ffffff" font-size="20">EUR + USD market</text>
+      <text x="24" y="146" fill="#ffffff" font-size="20">value, tracked daily</text>
+    </g>
+    <g fill="none" stroke="#8b6fd6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M302 150 H330 M320 140 L330 150 L320 160"/>
+      <path d="M592 150 H620 M610 140 L620 150 L610 160"/>
+      <path d="M882 150 H910 M900 140 L910 150 L900 160"/>
+    </g>
+  </g>
+</svg>
