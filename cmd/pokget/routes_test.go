@@ -122,6 +122,8 @@ func TestBuildRouterRejectsUnregisteredRoutes(t *testing.T) {
 			t.Errorf("unexpected route match for %s %s", route.method, route.path)
 		}
 		// Rejections still carry the security headers.
+		// Own address: the per-IP limiter state is shared with the other tests.
+		request.RemoteAddr = "203.0.113.9:1234"
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, request)
 		if response.Code != http.StatusNotFound && response.Code != http.StatusMethodNotAllowed {
