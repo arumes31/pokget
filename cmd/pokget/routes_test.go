@@ -116,8 +116,19 @@ func TestBuildRouterRejectsUnregisteredRoutes(t *testing.T) {
 
 	for _, route := range rejected {
 		request := httptest.NewRequest(route.method, route.path, nil)
-		if router.Match(request, &mux.RouteMatch{}) {
+		// The fallback handlers make Match report true; MatchErr says no route did.
+		match := &mux.RouteMatch{}
+		if router.Match(request, match) && match.MatchErr == nil {
 			t.Errorf("unexpected route match for %s %s", route.method, route.path)
+		}
+		// Rejections still carry the security headers.
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		if response.Code != http.StatusNotFound && response.Code != http.StatusMethodNotAllowed {
+			t.Errorf("%s %s: status = %d", route.method, route.path, response.Code)
+		}
+		if response.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Errorf("%s %s: rejection has no security headers", route.method, route.path)
 		}
 	}
 }
