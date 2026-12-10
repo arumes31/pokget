@@ -42,6 +42,9 @@ import (
 
 const passwordTooShortMessage = "Password must be at least 12 characters"
 
+// loginFailedMessage is the one answer for every failed login.
+const loginFailedMessage = "Invalid email or password, or the email is not verified yet"
+
 // canonicalEmail validates a submitted email address and returns its canonical
 // stored/queried form. It accepts only a single, bare address: display-name
 // forms ("Name <a@b.com>"), address lists, and anything carrying stray CR/LF
@@ -160,7 +163,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		if execErr != nil {
 			errStr := strings.ToLower(execErr.Error())
 			if strings.Contains(errStr, "unique") || strings.Contains(errStr, "duplicate") || strings.Contains(errStr, "23505") {
-				slog.Info("Concurrent registration for existing email", "email", email)
+				slog.Info("Concurrent registration for existing email")
 			} else {
 				slog.Error("Failed to register user", "error", execErr)
 				http.Error(w, "Internal error", http.StatusInternalServerError)
@@ -282,7 +285,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 
 	// ⚡ Bolt Optimization: Early return for empty credentials to avoid unnecessary DB query.
 	if email == "" || password == "" {
-		http.Error(w, "Invalid email or password", http.StatusUnauthorized)
+		http.Error(w, loginFailedMessage, http.StatusUnauthorized)
 		return
 	}
 	clientIP := auth.ClientIP(r)
@@ -303,7 +306,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 			// reveal whether the email is registered.
 			auth.EqualizePasswordCheck(password)
 			auth.RecordLoginFailure(email, clientIP)
-			http.Error(w, "Invalid email or password", http.StatusUnauthorized)
+			http.Error(w, loginFailedMessage, http.StatusUnauthorized)
 			return
 		}
 		slog.Error("Login: database error", "error", err)
@@ -313,13 +316,15 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 
 	if !auth.CheckPasswordHash(password, u.PasswordHash) {
 		auth.RecordLoginFailure(email, clientIP)
-		http.Error(w, "Invalid email or password", http.StatusUnauthorized)
+		http.Error(w, loginFailedMessage, http.StatusUnauthorized)
 		return
 	}
 	auth.ResetLoginFailures(email, clientIP)
 
 	if !u.IsVerified {
-		http.Error(w, "Please verify your email before logging in", http.StatusForbidden)
+		// Same answer as a wrong password: registering an address and then
+		// logging in must not reveal whether a verified account exists.
+		http.Error(w, loginFailedMessage, http.StatusUnauthorized)
 		return
 	}
 

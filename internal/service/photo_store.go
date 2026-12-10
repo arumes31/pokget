@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
@@ -209,21 +210,49 @@ func (s *PhotoStore) Remove(relative string) error {
 	return nil
 }
 
+// RemoveUser deletes every stored and staged photo of an account.
+func (s *PhotoStore) RemoveUser(userID string) error {
+	if !s.Enabled() {
+		return nil
+	}
+	if !photoSegmentPattern.MatchString(userID) {
+		return errors.New("photo store: invalid identifier")
+	}
+	return errors.Join(
+		os.RemoveAll(filepath.Join(s.Dir, "items", userID)),
+		os.RemoveAll(filepath.Join(s.Dir, "staging", userID)),
+	)
+}
+
+// maxStagedPhotos is how many not yet attached scan photos one account keeps.
+const maxStagedPhotos = 20
+
 // cleanupStaging drops staged photos the client never attached.
 func (s *PhotoStore) cleanupStaging(directory string) {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return
 	}
-	cutoff := time.Now().Add(-2 * time.Hour)
+	type stagedFile struct {
+		name     string
+		modified time.Time
+	}
+	files := make([]stagedFile, 0, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
 		}
-		info, err := entry.Info()
-		if err != nil || info.ModTime().After(cutoff) {
-			continue
+		if info, err := entry.Info(); err == nil {
+			files = append(files, stagedFile{entry.Name(), info.ModTime()})
 		}
-		_ = os.Remove(filepath.Join(directory, entry.Name()))
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].modified.After(files[j].modified) })
+	cutoff := time.Now().Add(-2 * time.Hour)
+	for index, file := range files {
+		// The count cap bounds disk use: age alone lets one account stage
+		// gigabytes of aborted scans inside the two-hour window.
+		if index >= maxStagedPhotos || file.modified.Before(cutoff) {
+			_ = os.Remove(filepath.Join(directory, file.name))
+		}
 	}
 }

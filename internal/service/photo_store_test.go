@@ -118,3 +118,30 @@ func TestPhotoStoreDisabledWithoutADirectory(t *testing.T) {
 		t.Fatalf("disabled store has a directory: %q", store.Dir)
 	}
 }
+
+func TestPhotoStoreCapsStagedPhotosAndRemovesAUser(t *testing.T) {
+	directory := t.TempDir()
+	store := NewPhotoStore(directory)
+	for index := 0; index < maxStagedPhotos+5; index++ {
+		if _, err := store.Stage("user-1", "token-"+strings.Repeat("a", index+1), jpegBytes("card")); err != nil {
+			t.Fatalf("Stage: %v", err)
+		}
+	}
+	entries, err := os.ReadDir(filepath.Join(directory, "staging", "user-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) > maxStagedPhotos {
+		t.Fatalf("staged files = %d, want at most %d", len(entries), maxStagedPhotos)
+	}
+
+	if err := store.RemoveUser("user-1"); err != nil {
+		t.Fatalf("RemoveUser: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(directory, "staging", "user-1")); !os.IsNotExist(err) {
+		t.Fatalf("staging directory still exists: %v", err)
+	}
+	if err := store.RemoveUser("../user-2"); err == nil {
+		t.Fatal("RemoveUser accepted a path outside the store")
+	}
+}

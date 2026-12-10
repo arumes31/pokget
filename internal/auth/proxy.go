@@ -145,7 +145,7 @@ func ProxyMiddleware(next http.Handler) http.Handler {
 		// / consolidate the header; do not let it pass through multiple client
 		// X-Forwarded-For headers, or a spoofed earlier header could be trusted.
 		if realIP == "" && trustProxy && isTrustedProxy(peerIP, trusted) {
-			if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			if xff := strings.Join(r.Header.Values("X-Forwarded-For"), ","); xff != "" {
 				realIP = forwardedClientIP(xff, trusted)
 			} else {
 				realIP = parseHeaderIP(r.Header.Get("X-Real-IP"))
