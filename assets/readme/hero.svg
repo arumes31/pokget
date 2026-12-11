@@ -2,6 +2,13 @@
   <title id="title">Pokget</title>
   <desc id="desc">Pokget: scan a trading card with your phone, match the exact printing from a local catalog of 30 games, and track its market price. A card sits inside the scanner viewfinder with a readout of game, set, number and price.</desc>
 
+  <!-- The line rests at its static position when motion is reduced or unsupported. -->
+  <style>
+    .hero-scan-line { animation: hero-scan 4s ease-in-out infinite; }
+    @keyframes hero-scan { 0%, 100% { transform: translateY(-150px); } 50% { transform: translateY(90px); } }
+    @media (prefers-reduced-motion: reduce) { .hero-scan-line { animation: none; } }
+  </style>
+
   <rect width="1200" height="400" rx="26" fill="#171821"/>
 
   <g id="title-block" transform="translate(64 0)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
@@ -41,7 +48,7 @@
       <rect x="24" y="240" width="52" height="12" rx="6" fill="#593997"/>
     </g>
     <!-- scan line -->
-    <rect x="14" y="196" width="232" height="4" rx="2" fill="#8b6fd6" opacity="0.9"/>
+    <rect class="hero-scan-line" x="14" y="196" width="232" height="4" rx="2" fill="#8b6fd6" opacity="0.9"/>
 
     <!-- readout -->
     <g transform="translate(296 58)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">

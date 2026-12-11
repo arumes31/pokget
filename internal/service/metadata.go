@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"io"
 	_ "image/jpeg" // Register JPEG decoding with image.Decode.
 	_ "image/png"  // Register PNG decoding with image.Decode.
 	"log/slog"
@@ -80,7 +81,7 @@ func (t *TCGDexClient) FetchCards(ctx context.Context, game string, lang string)
 	}
 
 	var rawCards []tcgDexCard
-	if err := json.NewDecoder(resp.Body).Decode(&rawCards); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<20)).Decode(&rawCards); err != nil {
 		return nil, err
 	}
 

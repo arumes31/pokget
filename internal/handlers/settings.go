@@ -103,7 +103,10 @@ func (h *Handler) UpdatePublicProfile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal error", http.StatusInternalServerError)
 		return
 	}
-	if enabled && slug == "" {
+	// The UPDATE below decides atomically: a slug read here could be revoked by
+	// a concurrent disable and must not be written back.
+	slug = ""
+	if enabled {
 		random := make([]byte, 8)
 		if _, err := rand.Read(random); err != nil {
 			slog.Error("Failed to generate public profile slug", "error", err)
@@ -112,7 +115,11 @@ func (h *Handler) UpdatePublicProfile(w http.ResponseWriter, r *http.Request) {
 		}
 		slug = "collector-" + hex.EncodeToString(random)
 	}
-	result, err := h.DB.ExecContext(r.Context(), "UPDATE users SET public_slug = NULLIF($1, ''), is_public_profile = $2 WHERE id = $3", slug, enabled, userID)
+	result, err := h.DB.ExecContext(r.Context(), `
+		UPDATE users
+		SET public_slug = CASE WHEN $2 THEN COALESCE(public_slug, NULLIF($1, '')) ELSE NULL END,
+		    is_public_profile = $2
+		WHERE id = $3`, slug, enabled, userID)
 	if err != nil {
 		slog.Error("Failed to update public profile", "error", err)
 		http.Error(w, "Internal error", http.StatusInternalServerError)
@@ -163,6 +170,14 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A hijacked session must not guess the current password without the
+	// lockout that protects the login form.
+	limiterAccount, clientIP := "password-change:"+userID, auth.ClientIP(r)
+	if !auth.LoginAllowed(limiterAccount, clientIP) {
+		http.Error(w, "Too many failed login attempts. Try again later.", http.StatusTooManyRequests)
+		return
+	}
+
 	tx, err := h.DB.BeginTx(r.Context(), nil)
 	if err != nil {
 		slog.Error("Failed to begin password change", "error", err)
@@ -190,6 +205,7 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !auth.CheckPasswordHash(currentPassword, currentHash) {
+		auth.RecordLoginFailure(limiterAccount, clientIP)
 		http.Error(w, "Current password is incorrect", http.StatusUnauthorized)
 		return
 	}
@@ -252,4 +268,87 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"message": "Password changed. Please log in again.",
 	})
+}
+
+// DeleteAccount erases the account and its personal data after the password
+// is confirmed. Collection rows cascade from users; the tables without a
+// foreign key and the stored photos are removed here.
+func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value(auth.UserContextKey{}).(string)
+	if !ok || userID == "" {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	limiterAccount, clientIP := "password-change:"+userID, auth.ClientIP(r)
+	if !auth.LoginAllowed(limiterAccount, clientIP) {
+		http.Error(w, "Too many failed login attempts. Try again later.", http.StatusTooManyRequests)
+		return
+	}
+
+	tx, err := h.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		slog.Error("Failed to begin account deletion", "error", err)
+		http.Error(w, "Internal error", http.StatusInternalServerError)
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var email, currentHash string
+	err = tx.QueryRowContext(r.Context(), "SELECT email, password_hash FROM users WHERE id = $1 FOR UPDATE", userID).Scan(&email, &currentHash)
+	if err != nil {
+		slog.Error("Failed to fetch user for account deletion", "error", err)
+		http.Error(w, "Internal error", http.StatusInternalServerError)
+		return
+	}
+	if !auth.CheckPasswordHash(r.FormValue("current_password"), currentHash) {
+		auth.RecordLoginFailure(limiterAccount, clientIP)
+		http.Error(w, "Current password is incorrect", http.StatusUnauthorized)
+		return
+	}
+
+	for _, statement := range []struct {
+		query string
+		args  []any
+	}{
+		// Published misprint reports stay, without their author.
+		{"UPDATE error_cards SET submitted_by = NULL WHERE submitted_by = $1", []any{userID}},
+		// The email predicate removes entries written before audit metadata
+		// stopped carrying addresses.
+		{"DELETE FROM audit_logs WHERE user_id = $1 OR metadata->>'email' = $2", []any{userID, email}},
+		{"DELETE FROM price_alerts WHERE user_id = $1", []any{userID}},
+		{"DELETE FROM users WHERE id = $1", []any{userID}},
+	} {
+		if _, err := tx.ExecContext(r.Context(), statement.query, statement.args...); err != nil {
+			slog.Error("Failed to delete account data", "error", err)
+			http.Error(w, "Internal error", http.StatusInternalServerError)
+			return
+		}
+	}
+	// Photos are only moved aside here: a failed commit puts them back, so a
+	// surviving account never loses them.
+	restorePhotos, err := h.Photos.TrashUser(userID)
+	if err != nil {
+		slog.Error("Failed to set photos aside for account deletion", "user_id", userID, "error", err)
+		http.Error(w, "Internal error", http.StatusInternalServerError)
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		restorePhotos()
+		slog.Error("Failed to commit account deletion", "error", err)
+		http.Error(w, "Internal error", http.StatusInternalServerError)
+		return
+	}
+	// Also fences a scan admitted before the deletion that is still writing.
+	// A failed removal is finished at the next start.
+	if err := h.Photos.EraseUser(userID); err != nil {
+		slog.Error("Failed to remove photos of a deleted account", "user_id", userID, "error", err)
+	}
+
+	if session, _ := auth.Store.Get(r, "session"); session != nil {
+		session.Values["user_id"] = ""
+		session.Options.MaxAge = -1
+		_ = session.Save(r, w)
+	}
+	w.Header().Set("HX-Redirect", "/auth")
+	w.WriteHeader(http.StatusOK)
 }

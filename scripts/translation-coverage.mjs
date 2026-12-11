@@ -3,7 +3,7 @@ import * as acorn from 'acorn';
 
 export const normalize = text => text.replace(/\s+/g, ' ').trim();
 const visible = text => /[A-Za-z]/.test(text) && !/^__GO_VALUE_\d+__$/.test(text);
-const attributes = ['placeholder', 'aria-label', 'title', 'alt'];
+const attributes = ['placeholder', 'aria-label', 'title', 'alt', 'hx-confirm'];
 const ignoredTags = new Set(['script', 'style']);
 
 // These names/identifiers deliberately retain their spelling in either language.

@@ -155,8 +155,8 @@ func TestLogin_Failures(t *testing.T) {
 		mock.ExpectQuery("SELECT id, email").WillReturnRows(rows)
 
 		h.Login(rr, req)
-		if rr.Code != http.StatusForbidden {
-			t.Errorf("Expected 403, got %d", rr.Code)
+		if rr.Code != http.StatusUnauthorized {
+			t.Errorf("Expected 401, got %d", rr.Code)
 		}
 	})
 }

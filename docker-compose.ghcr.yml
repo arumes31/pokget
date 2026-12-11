@@ -7,7 +7,8 @@ services:
     environment:
       - APP_PORT=${APP_PORT:-18066}
       - DEBUG=${DEBUG:-false}
-      - SECURE_COOKIES=${SECURE_COOKIES:-false}
+      - SECURE_COOKIES=${SECURE_COOKIES:-true}
+      - BASE_URL=${BASE_URL:-http://localhost:18066}
       - RATE_LIMIT=${RATE_LIMIT:-20}
       - BURST_LIMIT=${BURST_LIMIT:-50}
       - AUTH_RATE_LIMIT=${AUTH_RATE_LIMIT:-0.1}
