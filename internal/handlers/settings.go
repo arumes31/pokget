@@ -306,14 +306,6 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Before the commit: a failure leaves the account in place, so the
-	// collector can retry and no photo outlives its account.
-	if err := h.Photos.RemoveUser(userID); err != nil {
-		slog.Error("Failed to remove photos for account deletion", "user_id", userID, "error", err)
-		http.Error(w, "Internal error", http.StatusInternalServerError)
-		return
-	}
-
 	for _, statement := range []struct {
 		query string
 		args  []any
@@ -331,6 +323,14 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Internal error", http.StatusInternalServerError)
 			return
 		}
+	}
+	// Last step before the commit: a photo failure rolls the deletion back so
+	// it can be retried, and a failed statement above never costs a surviving
+	// account its photos.
+	if err := h.Photos.RemoveUser(userID); err != nil {
+		slog.Error("Failed to remove photos for account deletion", "user_id", userID, "error", err)
+		http.Error(w, "Internal error", http.StatusInternalServerError)
+		return
 	}
 	if err := tx.Commit(); err != nil {
 		slog.Error("Failed to commit account deletion", "error", err)
