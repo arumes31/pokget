@@ -144,4 +144,15 @@ func TestPhotoStoreCapsStagedPhotosAndRemovesAUser(t *testing.T) {
 	if err := store.RemoveUser("../user-2"); err == nil {
 		t.Fatal("RemoveUser accepted a path outside the store")
 	}
+
+	// A write that arrives after the account was erased leaves nothing behind.
+	if err := store.EraseUser("user-1"); err != nil {
+		t.Fatalf("EraseUser: %v", err)
+	}
+	if _, err := store.Stage("user-1", "late", jpegBytes("card")); err == nil {
+		t.Fatal("Stage accepted a photo for an erased account")
+	}
+	if _, err := os.Stat(filepath.Join(directory, "staging", "user-1")); !os.IsNotExist(err) {
+		t.Fatalf("erased account has staged files again: %v", err)
+	}
 }

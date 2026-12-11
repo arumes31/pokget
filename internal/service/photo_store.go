@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -25,6 +26,8 @@ var photoSegmentPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 // path stored in portfolio.photo_path is always relative to Dir.
 type PhotoStore struct {
 	Dir string
+	// erased holds the ids of deleted accounts; see EraseUser.
+	erased sync.Map
 }
 
 // NewPhotoStore prepares the photo directory. A blank directory disables the
@@ -88,6 +91,9 @@ func (s *PhotoStore) Stage(userID, token string, data []byte) (string, error) {
 	}
 	// Validated identifiers only, so the target stays inside the staging tree.
 	if err := os.WriteFile(path, data, 0600); err != nil { // #nosec G306,G703 - path validated above
+		return "", err
+	}
+	if err := s.dropIfErased(userID); err != nil {
 		return "", err
 	}
 	s.cleanupStaging(directory)
@@ -162,6 +168,9 @@ func (s *PhotoStore) Promote(userID, token, itemID string) (string, error) {
 	if err := os.WriteFile(path, data, 0600); err != nil { // #nosec G306,G703 - path validated above
 		return "", err
 	}
+	if err := s.dropIfErased(userID); err != nil {
+		return "", err
+	}
 	// The staged copy is only a cache; a failure to delete it is not fatal.
 	_ = os.Remove(stagedPath)
 	return relative, nil
@@ -222,6 +231,27 @@ func (s *PhotoStore) RemoveUser(userID string) error {
 		os.RemoveAll(filepath.Join(s.Dir, "items", userID)),
 		os.RemoveAll(filepath.Join(s.Dir, "staging", userID)),
 	)
+}
+
+// EraseUser removes the photos of a deleted account and refuses later writes
+// for it, so a request admitted before the deletion cannot leave a photo
+// behind. shortcut: the fence lives in this process, add a shared marker when
+// more than one instance serves the same photo directory.
+func (s *PhotoStore) EraseUser(userID string) error {
+	if s == nil {
+		return nil
+	}
+	s.erased.Store(userID, struct{}{})
+	return s.RemoveUser(userID)
+}
+
+// dropIfErased undoes a write that raced with EraseUser.
+func (s *PhotoStore) dropIfErased(userID string) error {
+	if _, erased := s.erased.Load(userID); !erased {
+		return nil
+	}
+	_ = s.RemoveUser(userID)
+	return errors.New("photo store: account deleted")
 }
 
 // maxStagedPhotos is how many not yet attached scan photos one account keeps.

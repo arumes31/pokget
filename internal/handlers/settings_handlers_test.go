@@ -247,7 +247,7 @@ func TestUpdatePublicProfile(t *testing.T) {
 
 		mock.ExpectQuery("SELECT COALESCE").WithArgs("test-user").
 			WillReturnRows(sqlmock.NewRows([]string{"slug"}).AddRow("collector-1"))
-		mock.ExpectExec("UPDATE users SET public_slug").WithArgs("collector-1", true, "test-user").
+		mock.ExpectExec("UPDATE users SET public_slug").WithArgs(sqlmock.AnyArg(), true, "test-user").
 			WillReturnError(sql.ErrConnDone)
 
 		h.UpdatePublicProfile(rr, req)
@@ -266,7 +266,7 @@ func TestUpdatePublicProfile(t *testing.T) {
 
 		mock.ExpectQuery("SELECT COALESCE").WithArgs("test-user").
 			WillReturnRows(sqlmock.NewRows([]string{"slug"}).AddRow("collector-1"))
-		mock.ExpectExec("UPDATE users SET public_slug").WithArgs("collector-1", true, "test-user").
+		mock.ExpectExec("UPDATE users SET public_slug").WithArgs(sqlmock.AnyArg(), true, "test-user").
 			WillReturnResult(sqlmock.NewResult(0, 0))
 
 		h.UpdatePublicProfile(rr, req)

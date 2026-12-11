@@ -1118,7 +1118,10 @@ func (h *Handler) AutoNameBinder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Model output is untrusted text: keep one line within the manual limit.
-	newName, _, _ = strings.Cut(strings.TrimSpace(newName), "\n")
+	newName = strings.TrimSpace(newName)
+	if end := strings.IndexAny(newName, "\r\n\u2028\u2029"); end >= 0 {
+		newName = newName[:end]
+	}
 	if runes := []rune(newName); len(runes) > maxBinderNameRunes {
 		newName = string(runes[:maxBinderNameRunes])
 	}

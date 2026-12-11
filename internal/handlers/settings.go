@@ -103,10 +103,10 @@ func (h *Handler) UpdatePublicProfile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal error", http.StatusInternalServerError)
 		return
 	}
-	if !enabled {
-		// Dropping the slug revokes the old link; sharing again mints a new one.
-		slug = ""
-	} else if slug == "" {
+	// The UPDATE below decides atomically: a slug read here could be revoked by
+	// a concurrent disable and must not be written back.
+	slug = ""
+	if enabled {
 		random := make([]byte, 8)
 		if _, err := rand.Read(random); err != nil {
 			slog.Error("Failed to generate public profile slug", "error", err)
@@ -115,7 +115,11 @@ func (h *Handler) UpdatePublicProfile(w http.ResponseWriter, r *http.Request) {
 		}
 		slug = "collector-" + hex.EncodeToString(random)
 	}
-	result, err := h.DB.ExecContext(r.Context(), "UPDATE users SET public_slug = NULLIF($1, ''), is_public_profile = $2 WHERE id = $3", slug, enabled, userID)
+	result, err := h.DB.ExecContext(r.Context(), `
+		UPDATE users
+		SET public_slug = CASE WHEN $2 THEN COALESCE(public_slug, NULLIF($1, '')) ELSE NULL END,
+		    is_public_profile = $2
+		WHERE id = $3`, slug, enabled, userID)
 	if err != nil {
 		slog.Error("Failed to update public profile", "error", err)
 		http.Error(w, "Internal error", http.StatusInternalServerError)
@@ -302,12 +306,22 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Before the commit: a failure leaves the account in place, so the
+	// collector can retry and no photo outlives its account.
+	if err := h.Photos.RemoveUser(userID); err != nil {
+		slog.Error("Failed to remove photos for account deletion", "user_id", userID, "error", err)
+		http.Error(w, "Internal error", http.StatusInternalServerError)
+		return
+	}
+
 	for _, statement := range []struct {
 		query string
 		args  []any
 	}{
 		// Published misprint reports stay, without their author.
 		{"UPDATE error_cards SET submitted_by = NULL WHERE submitted_by = $1", []any{userID}},
+		// The email predicate removes entries written before audit metadata
+		// stopped carrying addresses.
 		{"DELETE FROM audit_logs WHERE user_id = $1 OR metadata->>'email' = $2", []any{userID, email}},
 		{"DELETE FROM price_alerts WHERE user_id = $1", []any{userID}},
 		{"DELETE FROM users WHERE id = $1", []any{userID}},
@@ -323,7 +337,8 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal error", http.StatusInternalServerError)
 		return
 	}
-	if err := h.Photos.RemoveUser(userID); err != nil {
+	// A scan admitted before the deletion may still be writing its photo.
+	if err := h.Photos.EraseUser(userID); err != nil {
 		slog.Error("Failed to remove photos of a deleted account", "user_id", userID, "error", err)
 	}
 

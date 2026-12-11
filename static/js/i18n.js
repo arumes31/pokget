@@ -346,6 +346,8 @@
     "Centering ratios": "Zentrierungsverhältnisse",
     "Change password": "Passwort ändern",
     "Delete account": "Konto löschen",
+    "Remove this card from your vault?": "Diese Karte aus deinem Tresor entfernen?",
+    "Remove this card from your wantlist?": "Diese Karte von deiner Wunschliste entfernen?",
     "This permanently removes your account, collection, wantlist and photos. It cannot be undone.": "Dadurch werden dein Konto, deine Sammlung, deine Wunschliste und deine Fotos dauerhaft entfernt. Das lässt sich nicht rückgängig machen.",
     "Delete your account and all of its data?": "Dein Konto und alle zugehörigen Daten löschen?",
     "Charizard Master Set": "Glurak-Masterset",
@@ -786,7 +788,7 @@
       }
     }
     for (const name of (element.getAttribute('data-i18n-attrs') || '').split(' ')) {
-      if (!['placeholder', 'aria-label', 'title', 'alt'].includes(name)) continue;
+      if (!['placeholder', 'aria-label', 'title', 'alt', 'hx-confirm'].includes(name)) continue;
       const value = element.getAttribute(name);
       if (value !== null) updateValue(element, name, value, translated => element.setAttribute(name, translated));
     }
@@ -817,7 +819,7 @@
           record.addedNodes.forEach(node => { if (node.nodeType === 1) translateTree(node); });
         }
       }
-    }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'aria-label', 'title', 'alt', 'data-i18n'] });
+    }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'aria-label', 'title', 'alt', 'hx-confirm', 'data-i18n'] });
   });
   document.addEventListener('htmx:afterSwap', apply);
   document.addEventListener('change', event => {

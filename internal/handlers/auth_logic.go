@@ -173,7 +173,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 			rowsAffected, _ := res.RowsAffected()
 			if rowsAffected > 0 {
 				h.sendConfirmationEmail(email, token)
-				h.Audit.Log("", "USER_REGISTER", map[string]interface{}{"email": email})
+				h.Audit.Log("", "USER_REGISTER", nil)
 			}
 		}
 	}
@@ -319,14 +319,15 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, loginFailedMessage, http.StatusUnauthorized)
 		return
 	}
-	auth.ResetLoginFailures(email, clientIP)
-
 	if !u.IsVerified {
+		// Counted like a wrong password, so the lockout cannot tell the two apart.
+		auth.RecordLoginFailure(email, clientIP)
 		// Same answer as a wrong password: registering an address and then
 		// logging in must not reveal whether a verified account exists.
 		http.Error(w, loginFailedMessage, http.StatusUnauthorized)
 		return
 	}
+	auth.ResetLoginFailures(email, clientIP)
 
 	remember := r.FormValue("remember") == "on"
 	// An undecodable old cookie still yields a fresh session to log into.
@@ -357,7 +358,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.Audit.Log(u.ID, "USER_LOGIN", map[string]interface{}{"email": u.Email})
+	h.Audit.Log(u.ID, "USER_LOGIN", nil)
 
 	if r.Header.Get("HX-Request") == "true" {
 		// Replace /auth in browser history so back button doesn't return to login
