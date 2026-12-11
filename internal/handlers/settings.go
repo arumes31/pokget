@@ -324,20 +324,22 @@ func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Last step before the commit: a photo failure rolls the deletion back so
-	// it can be retried, and a failed statement above never costs a surviving
-	// account its photos.
-	if err := h.Photos.RemoveUser(userID); err != nil {
-		slog.Error("Failed to remove photos for account deletion", "user_id", userID, "error", err)
+	// Photos are only moved aside here: a failed commit puts them back, so a
+	// surviving account never loses them.
+	restorePhotos, err := h.Photos.TrashUser(userID)
+	if err != nil {
+		slog.Error("Failed to set photos aside for account deletion", "user_id", userID, "error", err)
 		http.Error(w, "Internal error", http.StatusInternalServerError)
 		return
 	}
 	if err := tx.Commit(); err != nil {
+		restorePhotos()
 		slog.Error("Failed to commit account deletion", "error", err)
 		http.Error(w, "Internal error", http.StatusInternalServerError)
 		return
 	}
-	// A scan admitted before the deletion may still be writing its photo.
+	// Also fences a scan admitted before the deletion that is still writing.
+	// A failed removal is finished at the next start.
 	if err := h.Photos.EraseUser(userID); err != nil {
 		slog.Error("Failed to remove photos of a deleted account", "user_id", userID, "error", err)
 	}

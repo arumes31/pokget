@@ -40,7 +40,51 @@ func NewPhotoStore(dir string) *PhotoStore {
 	if err := os.MkdirAll(trimmed, 0700); err != nil { // #nosec G301 - contains private user photos
 		return &PhotoStore{}
 	}
+	// Finish account deletions whose file cleanup failed (see EraseUser).
+	leftovers, _ := filepath.Glob(filepath.Join(trimmed, "trash", "*"+erasedSuffix))
+	for _, leftover := range leftovers {
+		_ = os.RemoveAll(leftover)
+	}
 	return &PhotoStore{Dir: trimmed}
+}
+
+// erasedSuffix marks a trash directory whose account deletion committed. A
+// photo path segment cannot contain a dot, so it never collides with an id.
+const erasedSuffix = ".deleted"
+
+// TrashUser moves an account's photos aside before its deletion commits. The
+// move is undone with restore when the deletion fails, so a surviving account
+// keeps its photos; EraseUser removes them once the deletion committed.
+func (s *PhotoStore) TrashUser(userID string) (restore func(), err error) {
+	if !s.Enabled() {
+		return func() {}, nil
+	}
+	if !photoSegmentPattern.MatchString(userID) {
+		return nil, errors.New("photo store: invalid identifier")
+	}
+	trash := filepath.Join(s.Dir, "trash", userID)
+	var moved [][2]string
+	restore = func() {
+		for _, move := range moved {
+			_ = os.Rename(move[1], move[0])
+		}
+	}
+	for _, kind := range []string{"items", "staging"} {
+		from, to := filepath.Join(s.Dir, kind, userID), filepath.Join(trash, kind)
+		if _, err := os.Stat(from); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err := os.MkdirAll(trash, 0700); err != nil { // #nosec G301 - private user photos
+			restore()
+			return nil, err
+		}
+		if err := os.Rename(from, to); err != nil {
+			restore()
+			return nil, err
+		}
+		moved = append(moved, [2]string{from, to})
+	}
+	return restore, nil
 }
 
 // Enabled reports whether photos can be stored.
@@ -233,16 +277,28 @@ func (s *PhotoStore) RemoveUser(userID string) error {
 	)
 }
 
-// EraseUser removes the photos of a deleted account and refuses later writes
-// for it, so a request admitted before the deletion cannot leave a photo
-// behind. shortcut: the fence lives in this process, add a shared marker when
-// more than one instance serves the same photo directory.
+// EraseUser removes the trashed photos of a deleted account and refuses later
+// writes for it, so a request admitted before the deletion cannot leave a
+// photo behind. shortcut: the fence lives in this process, add a shared marker
+// when more than one instance serves the same photo directory.
 func (s *PhotoStore) EraseUser(userID string) error {
 	if s == nil {
 		return nil
 	}
 	s.erased.Store(userID, struct{}{})
-	return s.RemoveUser(userID)
+	if !s.Enabled() {
+		return nil
+	}
+	if !photoSegmentPattern.MatchString(userID) {
+		return errors.New("photo store: invalid identifier")
+	}
+	// Marked first: if removal fails now, the next start finishes it.
+	trash := filepath.Join(s.Dir, "trash", userID)
+	markErr := os.Rename(trash, trash+erasedSuffix)
+	if errors.Is(markErr, os.ErrNotExist) {
+		markErr = nil
+	}
+	return errors.Join(markErr, os.RemoveAll(trash+erasedSuffix), os.RemoveAll(trash), s.RemoveUser(userID))
 }
 
 // dropIfErased undoes a write that raced with EraseUser.
