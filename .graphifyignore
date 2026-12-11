@@ -1,0 +1,3 @@
+# Vendored minified third-party libraries (Alpine.js, htmx)
+static/js/alpine.min.js
+static/js/htmx.min.js
