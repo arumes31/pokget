@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/arumes31/pokget/actions/workflows/pipeline.yml"><img src="https://github.com/arumes31/pokget/actions/workflows/pipeline.yml/badge.svg?branch=main" alt="CI/CD Pipeline"></a>
-  <img src="https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go&logoColor=white" alt="Go 1.27.4">
+  <img src="https://img.shields.io/badge/Go-1.27.5-00ADD8?logo=go&logoColor=white" alt="Go 1.27.5">
   <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 18">
   <img src="https://img.shields.io/badge/HTMX-2-3366CC?logo=htmx&logoColor=white" alt="HTMX 2">
   <img src="https://img.shields.io/badge/license-MIT-593997" alt="MIT License">
@@ -44,7 +44,7 @@ PostgreSQL.
 
 | Layer | Technology |
 | :--- | :--- |
-| Server | Go 1.27.4, `net/http` with gorilla/mux, sessions and CSRF; built with `CGO_ENABLED=0` |
+| Server | Go 1.27.5, `net/http` with gorilla/mux, sessions and CSRF; built with `CGO_ENABLED=0` |
 | Views | Server-rendered `html/template`, HTMX 2.0 and Alpine 3.17, Tailwind CSS 4.3 |
 | Client | Vanilla JavaScript, installable PWA with a service worker; every asset is served locally |
 | Database | PostgreSQL 18, plain SQL migrations (golang-migrate) |
@@ -119,7 +119,7 @@ runs one scan at a time. Scans stay cancellable when the caller disconnects.
 
 ### Manual setup
 
-Install Go 1.27.4+ and Node.js 26. No C/C++ compiler is required. PostgreSQL must be
+Install Go 1.27.5+ and Node.js 26. No C/C++ compiler is required. PostgreSQL must be
 reachable; Chromium is needed for browser tests and headless scraping. Build the
 bundled static assets with `npm ci --ignore-scripts` followed by `npm run build:static`.
 
