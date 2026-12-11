@@ -61,7 +61,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
       - name: Run Go tests
         run: go test -timeout=10m -count=1 ${{ matrix.packages }}
@@ -98,7 +98,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
       - name: Run bounded race shard
         run: go test -race -timeout=8m -count=1 ${{ matrix.args }} ${{ matrix.packages }}
@@ -115,7 +115,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
       - name: Resolve Chrome
         shell: bash
@@ -141,7 +141,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
@@ -162,7 +162,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
       - name: Restore security tool binaries
         id: cache-security-tools

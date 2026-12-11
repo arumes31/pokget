@@ -76,6 +76,7 @@ func (h *Handler) ErrorDatabase(w http.ResponseWriter, r *http.Request) {
 		JOIN cards c ON e.card_id = c.id
 		WHERE ($1 = '' OR CONCAT_WS(' ', c.name, c.set_name, e.error_type, e.description) ILIKE $1 ESCAPE '!')
 		  AND ($2 = '' OR e.error_type ILIKE $2)
+		  AND c.source_id IS DISTINCT FROM 'claude'
 		ORDER BY e.created_at DESC, e.id DESC
 		LIMIT $3 OFFSET $4`, searchPattern, typePattern, misprintPageSize+1, (page-1)*misprintPageSize)
 
@@ -174,7 +175,7 @@ func (h *Handler) SubmitError(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var cardExists bool
-	if err := h.DB.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM cards WHERE id = $1)", cardID).Scan(&cardExists); err != nil {
+	if err := h.DB.QueryRowContext(r.Context(), "SELECT EXISTS(SELECT 1 FROM cards WHERE id = $1 AND source_id IS DISTINCT FROM 'claude')", cardID).Scan(&cardExists); err != nil {
 		slog.Error("Failed to validate error card", "error", err)
 		http.Error(w, "Internal error", http.StatusInternalServerError)
 		return
