@@ -38,6 +38,11 @@ func SecurityHeadersMiddleware(next http.Handler) http.Handler {
 		// and connects to self for XHR. Adjust as needed for production.
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; font-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 
+		// Browsers ignore HSTS on plain HTTP, so local HTTP development is unaffected.
+		if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		}
+
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
 

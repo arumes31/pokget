@@ -97,6 +97,7 @@ recognition itself runs through the Claude detector.
 | `OLLAMA_NUM_THREAD`, `OLLAMA_NUM_CTX`, `OLLAMA_NUM_PREDICT` | 4, 2048, 128 | Local text-model inference limits |
 | `OLLAMA_NUM_PARALLEL`, `OLLAMA_MAX_LOADED_MODELS` | 1, 1 | Ollama server concurrency/residency |
 | `SECURE_COOKIES` | true | Keep enabled behind HTTPS; false only for local HTTP development |
+| `BASE_URL` | `http://localhost:18066` | Public address used in verification emails; set it to the `https://` URL users reach |
 | `WRITE_TIMEOUT` | 120 | General HTTP write timeout; scans are bounded separately by `SCAN_TIMEOUT_SECONDS` |
 | `TRUST_PROXY`, `TRUST_CLOUDFLARE` | false, false | Enable only for an intentionally trusted proxy topology |
 | `TRUSTED_PROXIES` | loopback + private ranges | Comma-separated CIDRs/IPs whose `X-Forwarded-For`/`X-Real-IP` headers are honoured when `TRUST_PROXY=true`; the right-most untrusted `X-Forwarded-For` hop is used. Configure the proxy to emit a single consolidated `X-Forwarded-For` header |

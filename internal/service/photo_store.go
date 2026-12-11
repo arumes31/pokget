@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,6 +26,8 @@ var photoSegmentPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 // path stored in portfolio.photo_path is always relative to Dir.
 type PhotoStore struct {
 	Dir string
+	// erased holds the ids of deleted accounts; see EraseUser.
+	erased sync.Map
 }
 
 // NewPhotoStore prepares the photo directory. A blank directory disables the
@@ -36,7 +40,51 @@ func NewPhotoStore(dir string) *PhotoStore {
 	if err := os.MkdirAll(trimmed, 0700); err != nil { // #nosec G301 - contains private user photos
 		return &PhotoStore{}
 	}
+	// Finish account deletions whose file cleanup failed (see EraseUser).
+	leftovers, _ := filepath.Glob(filepath.Join(trimmed, "trash", "*"+erasedSuffix))
+	for _, leftover := range leftovers {
+		_ = os.RemoveAll(leftover)
+	}
 	return &PhotoStore{Dir: trimmed}
+}
+
+// erasedSuffix marks a trash directory whose account deletion committed. A
+// photo path segment cannot contain a dot, so it never collides with an id.
+const erasedSuffix = ".deleted"
+
+// TrashUser moves an account's photos aside before its deletion commits. The
+// move is undone with restore when the deletion fails, so a surviving account
+// keeps its photos; EraseUser removes them once the deletion committed.
+func (s *PhotoStore) TrashUser(userID string) (restore func(), err error) {
+	if !s.Enabled() {
+		return func() {}, nil
+	}
+	if !photoSegmentPattern.MatchString(userID) {
+		return nil, errors.New("photo store: invalid identifier")
+	}
+	trash := filepath.Join(s.Dir, "trash", userID)
+	var moved [][2]string
+	restore = func() {
+		for _, move := range moved {
+			_ = os.Rename(move[1], move[0])
+		}
+	}
+	for _, kind := range []string{"items", "staging"} {
+		from, to := filepath.Join(s.Dir, kind, userID), filepath.Join(trash, kind)
+		if _, err := os.Stat(from); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err := os.MkdirAll(trash, 0700); err != nil { // #nosec G301 - private user photos
+			restore()
+			return nil, err
+		}
+		if err := os.Rename(from, to); err != nil {
+			restore()
+			return nil, err
+		}
+		moved = append(moved, [2]string{from, to})
+	}
+	return restore, nil
 }
 
 // Enabled reports whether photos can be stored.
@@ -87,6 +135,9 @@ func (s *PhotoStore) Stage(userID, token string, data []byte) (string, error) {
 	}
 	// Validated identifiers only, so the target stays inside the staging tree.
 	if err := os.WriteFile(path, data, 0600); err != nil { // #nosec G306,G703 - path validated above
+		return "", err
+	}
+	if err := s.dropIfErased(userID); err != nil {
 		return "", err
 	}
 	s.cleanupStaging(directory)
@@ -161,6 +212,9 @@ func (s *PhotoStore) Promote(userID, token, itemID string) (string, error) {
 	if err := os.WriteFile(path, data, 0600); err != nil { // #nosec G306,G703 - path validated above
 		return "", err
 	}
+	if err := s.dropIfErased(userID); err != nil {
+		return "", err
+	}
 	// The staged copy is only a cache; a failure to delete it is not fatal.
 	_ = os.Remove(stagedPath)
 	return relative, nil
@@ -209,21 +263,82 @@ func (s *PhotoStore) Remove(relative string) error {
 	return nil
 }
 
+// RemoveUser deletes every stored and staged photo of an account.
+func (s *PhotoStore) RemoveUser(userID string) error {
+	if !s.Enabled() {
+		return nil
+	}
+	if !photoSegmentPattern.MatchString(userID) {
+		return errors.New("photo store: invalid identifier")
+	}
+	return errors.Join(
+		os.RemoveAll(filepath.Join(s.Dir, "items", userID)),
+		os.RemoveAll(filepath.Join(s.Dir, "staging", userID)),
+	)
+}
+
+// EraseUser removes the trashed photos of a deleted account and refuses later
+// writes for it, so a request admitted before the deletion cannot leave a
+// photo behind. shortcut: the fence lives in this process, add a shared marker
+// when more than one instance serves the same photo directory.
+func (s *PhotoStore) EraseUser(userID string) error {
+	if s == nil {
+		return nil
+	}
+	s.erased.Store(userID, struct{}{})
+	if !s.Enabled() {
+		return nil
+	}
+	if !photoSegmentPattern.MatchString(userID) {
+		return errors.New("photo store: invalid identifier")
+	}
+	// Marked first: if removal fails now, the next start finishes it.
+	trash := filepath.Join(s.Dir, "trash", userID)
+	markErr := os.Rename(trash, trash+erasedSuffix)
+	if errors.Is(markErr, os.ErrNotExist) {
+		markErr = nil
+	}
+	return errors.Join(markErr, os.RemoveAll(trash+erasedSuffix), os.RemoveAll(trash), s.RemoveUser(userID))
+}
+
+// dropIfErased undoes a write that raced with EraseUser.
+func (s *PhotoStore) dropIfErased(userID string) error {
+	if _, erased := s.erased.Load(userID); !erased {
+		return nil
+	}
+	_ = s.RemoveUser(userID)
+	return errors.New("photo store: account deleted")
+}
+
+// maxStagedPhotos is how many not yet attached scan photos one account keeps.
+const maxStagedPhotos = 20
+
 // cleanupStaging drops staged photos the client never attached.
 func (s *PhotoStore) cleanupStaging(directory string) {
 	entries, err := os.ReadDir(directory)
 	if err != nil {
 		return
 	}
-	cutoff := time.Now().Add(-2 * time.Hour)
+	type stagedFile struct {
+		name     string
+		modified time.Time
+	}
+	files := make([]stagedFile, 0, len(entries))
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
 		}
-		info, err := entry.Info()
-		if err != nil || info.ModTime().After(cutoff) {
-			continue
+		if info, err := entry.Info(); err == nil {
+			files = append(files, stagedFile{entry.Name(), info.ModTime()})
 		}
-		_ = os.Remove(filepath.Join(directory, entry.Name()))
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].modified.After(files[j].modified) })
+	cutoff := time.Now().Add(-2 * time.Hour)
+	for index, file := range files {
+		// The count cap bounds disk use: age alone lets one account stage
+		// gigabytes of aborted scans inside the two-hour window.
+		if index >= maxStagedPhotos || file.modified.Before(cutoff) {
+			_ = os.Remove(filepath.Join(directory, file.name))
+		}
 	}
 }

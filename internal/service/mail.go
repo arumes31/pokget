@@ -174,7 +174,7 @@ func (s *MailService) SendConfirmationEmail(to, token string) error {
 	}
 
 	// Log the confirmation URL for easier development/testing if SMTP fails
-	slog.Info("Sending confirmation email", "to", to)
+	slog.Info("Sending confirmation email")
 
 	return s.sendMail(to, subject, body.String())
 }

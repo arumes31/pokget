@@ -17,9 +17,15 @@ func registerStaticRoutes(router *mux.Router) {
 	router.Handle("/static/manifest.json", manifestHandler("static/manifest.json", detectBuildVersion())).
 		Methods(http.MethodGet, http.MethodHead)
 	// Containers contain built assets in static/.
-	router.PathPrefix("/static/").Handler(
-		http.StripPrefix("/static/", http.FileServer(http.Dir("static"))),
-	)
+	files := http.StripPrefix("/static/", http.FileServer(http.Dir("static")))
+	router.PathPrefix("/static/").HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		// No directory listings.
+		if strings.HasSuffix(request.URL.Path, "/") {
+			http.NotFound(writer, request)
+			return
+		}
+		files.ServeHTTP(writer, request)
+	})
 }
 
 // manifestHandler serves the web app manifest with every icon URL tagged with

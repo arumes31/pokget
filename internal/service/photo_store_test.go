@@ -118,3 +118,76 @@ func TestPhotoStoreDisabledWithoutADirectory(t *testing.T) {
 		t.Fatalf("disabled store has a directory: %q", store.Dir)
 	}
 }
+
+func TestPhotoStoreCapsStagedPhotosAndRemovesAUser(t *testing.T) {
+	directory := t.TempDir()
+	store := NewPhotoStore(directory)
+	for index := 0; index < maxStagedPhotos+5; index++ {
+		if _, err := store.Stage("user-1", "token-"+strings.Repeat("a", index+1), jpegBytes("card")); err != nil {
+			t.Fatalf("Stage: %v", err)
+		}
+	}
+	entries, err := os.ReadDir(filepath.Join(directory, "staging", "user-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) > maxStagedPhotos {
+		t.Fatalf("staged files = %d, want at most %d", len(entries), maxStagedPhotos)
+	}
+
+	if err := store.RemoveUser("user-1"); err != nil {
+		t.Fatalf("RemoveUser: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(directory, "staging", "user-1")); !os.IsNotExist(err) {
+		t.Fatalf("staging directory still exists: %v", err)
+	}
+	if err := store.RemoveUser("../user-2"); err == nil {
+		t.Fatal("RemoveUser accepted a path outside the store")
+	}
+
+	// A rolled-back deletion gets its photos back; a committed one loses them.
+	if _, err := store.Stage("user-3", "token", jpegBytes("card")); err != nil {
+		t.Fatalf("Stage: %v", err)
+	}
+	staged := filepath.Join(directory, "staging", "user-3", "token.jpg")
+	restore, err := store.TrashUser("user-3")
+	if err != nil {
+		t.Fatalf("TrashUser: %v", err)
+	}
+	if _, err := os.Stat(staged); !os.IsNotExist(err) {
+		t.Fatalf("trashed photo is still in place: %v", err)
+	}
+	restore()
+	if _, err := os.Stat(staged); err != nil {
+		t.Fatalf("restore did not bring the photo back: %v", err)
+	}
+	if _, err := store.TrashUser("user-3"); err != nil {
+		t.Fatalf("TrashUser: %v", err)
+	}
+	if err := store.EraseUser("user-3"); err != nil {
+		t.Fatalf("EraseUser: %v", err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(directory, "trash", "*")); len(left) != 0 {
+		t.Fatalf("trash still holds %v", left)
+	}
+	// A start finishes an erasure whose removal failed.
+	pending := filepath.Join(directory, "trash", "user-4"+erasedSuffix)
+	if err := os.MkdirAll(pending, 0700); err != nil {
+		t.Fatal(err)
+	}
+	NewPhotoStore(directory)
+	if _, err := os.Stat(pending); !os.IsNotExist(err) {
+		t.Fatalf("start left an erased account behind: %v", err)
+	}
+
+	// A write that arrives after the account was erased leaves nothing behind.
+	if err := store.EraseUser("user-1"); err != nil {
+		t.Fatalf("EraseUser: %v", err)
+	}
+	if _, err := store.Stage("user-1", "late", jpegBytes("card")); err == nil {
+		t.Fatal("Stage accepted a photo for an erased account")
+	}
+	if _, err := os.Stat(filepath.Join(directory, "staging", "user-1")); !os.IsNotExist(err) {
+		t.Fatalf("erased account has staged files again: %v", err)
+	}
+}

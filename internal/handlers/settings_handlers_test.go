@@ -247,7 +247,7 @@ func TestUpdatePublicProfile(t *testing.T) {
 
 		mock.ExpectQuery("SELECT COALESCE").WithArgs("test-user").
 			WillReturnRows(sqlmock.NewRows([]string{"slug"}).AddRow("collector-1"))
-		mock.ExpectExec("UPDATE users SET public_slug").WithArgs("collector-1", true, "test-user").
+		mock.ExpectExec("UPDATE users SET public_slug").WithArgs(sqlmock.AnyArg(), true, "test-user").
 			WillReturnError(sql.ErrConnDone)
 
 		h.UpdatePublicProfile(rr, req)
@@ -266,7 +266,7 @@ func TestUpdatePublicProfile(t *testing.T) {
 
 		mock.ExpectQuery("SELECT COALESCE").WithArgs("test-user").
 			WillReturnRows(sqlmock.NewRows([]string{"slug"}).AddRow("collector-1"))
-		mock.ExpectExec("UPDATE users SET public_slug").WithArgs("collector-1", true, "test-user").
+		mock.ExpectExec("UPDATE users SET public_slug").WithArgs(sqlmock.AnyArg(), true, "test-user").
 			WillReturnResult(sqlmock.NewResult(0, 0))
 
 		h.UpdatePublicProfile(rr, req)
@@ -301,7 +301,7 @@ func TestUpdatePublicProfile(t *testing.T) {
 		}
 	})
 
-	t.Run("DisableKeepsSlug", func(t *testing.T) {
+	t.Run("DisableDropsSlug", func(t *testing.T) {
 		h, mock, cleanup := setupTestHandler(t)
 		defer cleanup()
 
@@ -310,7 +310,7 @@ func TestUpdatePublicProfile(t *testing.T) {
 
 		mock.ExpectQuery("SELECT COALESCE").WithArgs("test-user").
 			WillReturnRows(sqlmock.NewRows([]string{"slug"}).AddRow("collector-1"))
-		mock.ExpectExec("UPDATE users SET public_slug").WithArgs("collector-1", false, "test-user").
+		mock.ExpectExec("UPDATE users SET public_slug").WithArgs("", false, "test-user").
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		settingsLoadExpectation(mock, "test-user")
 		renderUserDataExpectation(mock, "test-user")
@@ -541,6 +541,59 @@ func TestChangePasswordBranches(t *testing.T) {
 
 		if rr.Code != http.StatusInternalServerError {
 			t.Errorf("Expected status 500, got %d", rr.Code)
+		}
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestDeleteAccount(t *testing.T) {
+	hash, err := auth.HashPassword("correct-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("WrongPasswordDeletesNothing", func(t *testing.T) {
+		h, mock, cleanup := setupTestHandler(t)
+		defer cleanup()
+
+		req := authedRequest(t, http.MethodPost, "/settings/delete-account", "current_password=wrong")
+		rr := httptest.NewRecorder()
+		mock.ExpectBegin()
+		mock.ExpectQuery("SELECT email, password_hash FROM users").WithArgs("test-user").
+			WillReturnRows(sqlmock.NewRows([]string{"email", "password_hash"}).AddRow("a@example.com", hash))
+		mock.ExpectRollback()
+
+		h.DeleteAccount(rr, req)
+
+		if rr.Code != http.StatusUnauthorized {
+			t.Errorf("Expected status 401, got %d", rr.Code)
+		}
+		if err := mock.ExpectationsWereMet(); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("RemovesPersonalRows", func(t *testing.T) {
+		h, mock, cleanup := setupTestHandler(t)
+		defer cleanup()
+
+		req := authedRequest(t, http.MethodPost, "/settings/delete-account", "current_password=correct-password")
+		rr := httptest.NewRecorder()
+		mock.ExpectBegin()
+		mock.ExpectQuery("SELECT email, password_hash FROM users").WithArgs("test-user").
+			WillReturnRows(sqlmock.NewRows([]string{"email", "password_hash"}).AddRow("a@example.com", hash))
+		mock.ExpectExec("UPDATE error_cards SET submitted_by = NULL").WithArgs("test-user").WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectExec("DELETE FROM audit_logs").WithArgs("test-user", "a@example.com").WillReturnResult(sqlmock.NewResult(0, 2))
+		mock.ExpectExec("DELETE FROM price_alerts").WithArgs("test-user").WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectExec("DELETE FROM users").WithArgs("test-user").WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectCommit()
+
+		h.DeleteAccount(rr, req)
+
+		if rr.Code != http.StatusOK || rr.Header().Get("HX-Redirect") != "/auth" {
+			t.Errorf("status = %d, HX-Redirect = %q", rr.Code, rr.Header().Get("HX-Redirect"))
 		}
 		if err := mock.ExpectationsWereMet(); err != nil {
 			t.Fatal(err)
