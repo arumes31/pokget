@@ -81,6 +81,16 @@ func useGlobalMiddleware(router *mux.Router) {
 	// Resolve a trusted proxy address before selecting a per-client limiter.
 	router.Use(auth.ProxyMiddleware)
 	router.Use(auth.RateLimitMiddleware)
+	// mux skips Use() middleware when no route matches; 404 and 405 answers
+	// still need the headers, the request log and the rate limit.
+	global := func(next http.Handler) http.Handler {
+		return middleware.LoggingMiddleware(middleware.SecurityHeadersMiddleware(
+			auth.ProxyMiddleware(auth.RateLimitMiddleware(next))))
+	}
+	router.NotFoundHandler = global(http.NotFoundHandler())
+	router.MethodNotAllowedHandler = global(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}))
 }
 
 func registerScanRoute(

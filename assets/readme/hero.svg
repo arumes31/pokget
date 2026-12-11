@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="title desc">
+  <title id="title">Pokget</title>
+  <desc id="desc">Pokget: scan a trading card with your phone, match the exact printing from a local catalog of 30 games, and track its market price. A card sits inside the scanner viewfinder with a readout of game, set, number and price.</desc>
+
+  <!-- The line rests at its static position when motion is reduced or unsupported. -->
+  <style>
+    .hero-scan-line { animation: hero-scan 4s ease-in-out infinite; }
+    @keyframes hero-scan { 0%, 100% { transform: translateY(-150px); } 50% { transform: translateY(90px); } }
+    @media (prefers-reduced-motion: reduce) { .hero-scan-line { animation: none; } }
+  </style>
+
+  <rect width="1200" height="400" rx="26" fill="#171821"/>
+
+  <g id="title-block" transform="translate(64 0)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+    <text x="0" y="92" fill="#b8a6e6" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="20" letter-spacing="3">SELF-HOSTED TCG VAULT</text>
+    <text x="-4" y="178" fill="#ffffff" font-size="92" font-weight="700" letter-spacing="-3">Pokget</text>
+    <text x="0" y="232" fill="#e2e4eb" font-size="28">Scan a card, match the exact printing,</text>
+    <text x="0" y="270" fill="#e2e4eb" font-size="28">and track what it is worth.</text>
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="20" fill="#e2e4eb">
+      <rect x="0" y="306" width="128" height="40" rx="20" fill="#23232e" stroke="#454350"/>
+      <text x="64" y="332" text-anchor="middle">30 TCGs</text>
+      <rect x="140" y="306" width="138" height="40" rx="20" fill="#23232e" stroke="#454350"/>
+      <text x="209" y="332" text-anchor="middle">EUR · USD</text>
+      <rect x="290" y="306" width="148" height="40" rx="20" fill="#23232e" stroke="#454350"/>
+      <text x="364" y="332" text-anchor="middle">Go + HTMX</text>
+    </g>
+  </g>
+
+  <g id="scanner-proof" transform="translate(700 36)">
+    <!-- viewfinder brackets -->
+    <g fill="none" stroke="#b8a6e6" stroke-width="5" stroke-linecap="round">
+      <path d="M0 44 V0 H44"/>
+      <path d="M216 0 H260 V44"/>
+      <path d="M260 284 V328 H216"/>
+      <path d="M44 328 H0 V284"/>
+    </g>
+    <!-- card -->
+    <g transform="translate(34 26)">
+      <rect width="192" height="276" rx="12" fill="#f4f1fa"/>
+      <rect x="12" y="12" width="168" height="252" rx="6" fill="none" stroke="#593997" stroke-width="3"/>
+      <rect x="24" y="24" width="112" height="14" rx="7" fill="#593997"/>
+      <rect x="148" y="24" width="20" height="14" rx="7" fill="#c9cdd7"/>
+      <rect x="24" y="50" width="144" height="102" rx="4" fill="#d9cff0"/>
+      <path d="M24 152 L70 104 L100 132 L128 96 L168 152 Z" fill="#b8a6e6"/>
+      <rect x="24" y="168" width="144" height="10" rx="5" fill="#c9cdd7"/>
+      <rect x="24" y="188" width="118" height="10" rx="5" fill="#c9cdd7"/>
+      <rect x="24" y="208" width="132" height="10" rx="5" fill="#c9cdd7"/>
+      <rect x="24" y="240" width="52" height="12" rx="6" fill="#593997"/>
+    </g>
+    <!-- scan line -->
+    <rect class="hero-scan-line" x="14" y="196" width="232" height="4" rx="2" fill="#8b6fd6" opacity="0.9"/>
+
+    <!-- readout -->
+    <g transform="translate(296 58)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+      <rect width="148" height="212" rx="14" fill="#23232e" stroke="#454350"/>
+      <g font-size="18" fill="#9b98aa">
+        <text x="20" y="40">game</text>
+        <text x="20" y="88">set</text>
+        <text x="20" y="136">number</text>
+        <text x="20" y="184">price</text>
+      </g>
+      <g fill="#b8a6e6">
+        <rect x="20" y="50" width="96" height="8" rx="4"/>
+        <rect x="20" y="98" width="72" height="8" rx="4"/>
+        <rect x="20" y="146" width="84" height="8" rx="4"/>
+        <rect x="20" y="194" width="60" height="8" rx="4" fill="#7ee0a8"/>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -7,7 +7,8 @@ services:
     environment:
       - APP_PORT=${APP_PORT:-18066}
       - DEBUG=${DEBUG:-false}
-      - SECURE_COOKIES=${SECURE_COOKIES:-false}
+      - SECURE_COOKIES=${SECURE_COOKIES:-true}
+      - BASE_URL=${BASE_URL:-http://localhost:18066}
       - RATE_LIMIT=${RATE_LIMIT:-20}
       - BURST_LIMIT=${BURST_LIMIT:-50}
       - AUTH_RATE_LIMIT=${AUTH_RATE_LIMIT:-0.1}
@@ -34,6 +35,7 @@ services:
       - LLM_BASE_URL=${LLM_BASE_URL:-}
       - LLM_MODEL=${LLM_MODEL:-}
       - LLM_API=${LLM_API:-}
+      - OLLAMA_HOST=${OLLAMA_HOST:-}
       - LLM_MAX_TOKENS=${LLM_MAX_TOKENS:-1024}
       - SESSION_KEY=${SESSION_KEY}
       - LOG_FORMAT=${LOG_FORMAT:-text}

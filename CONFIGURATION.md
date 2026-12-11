@@ -75,28 +75,17 @@ Linux bind mounts. Do not solve permission errors by running the app privileged.
 | PostgreSQL | `./data/postgres` | `./data/postgres` |
 | Catalog images | `./data/catalog-images` | `./data/catalog-images` |
 | App cache/failure log | `./data/cache` | `./data/cache` |
-| Ollama model cache | Compose-managed `ollama_data` volume | `./data/ollama` |
 
-Switching Compose files does not migrate the model cache. Keep database backups,
+Keep database backups,
 the session key, and any required stored assets together. `docker compose down -v`
-removes named volumes, including the source stack's downloaded models; avoid it
-for routine upgrades. No database reset is needed to change detection settings.
+removes named volumes; avoid it for routine upgrades. No database reset is needed to change detection settings.
 
 ### Local-only text model
 
-Keep `LLM_BASE_URL=` empty, then run:
-
-```sh
-docker compose up -d pokget_ollama
-docker compose exec pokget_ollama ollama pull qwen2.5:1.5b
-docker compose up -d --build pokget_app
-```
-
-The app also attempts background setup of its configured text model, but an
-explicit pull makes download errors visible before scanning. The text model only
-suggests binder names; card recognition itself runs through the Claude detector.
-With the GHCR stack, add `-f docker-compose.ghcr.yml` to every command and use
-`pull`/`up -d` instead of `--build` when updating the app.
+The Compose files no longer ship an Ollama service. Keep `LLM_BASE_URL=` empty and
+point `OLLAMA_HOST` at an Ollama instance you run yourself, then pull the model there
+(`ollama pull qwen2.5:1.5b`). The text model only suggests binder names; card
+recognition itself runs through the Claude detector.
 
 ## Important controls
 
@@ -108,6 +97,7 @@ With the GHCR stack, add `-f docker-compose.ghcr.yml` to every command and use
 | `OLLAMA_NUM_THREAD`, `OLLAMA_NUM_CTX`, `OLLAMA_NUM_PREDICT` | 4, 2048, 128 | Local text-model inference limits |
 | `OLLAMA_NUM_PARALLEL`, `OLLAMA_MAX_LOADED_MODELS` | 1, 1 | Ollama server concurrency/residency |
 | `SECURE_COOKIES` | true | Keep enabled behind HTTPS; false only for local HTTP development |
+| `BASE_URL` | `http://localhost:18066` | Public address used in verification emails; set it to the `https://` URL users reach |
 | `WRITE_TIMEOUT` | 120 | General HTTP write timeout; scans are bounded separately by `SCAN_TIMEOUT_SECONDS` |
 | `TRUST_PROXY`, `TRUST_CLOUDFLARE` | false, false | Enable only for an intentionally trusted proxy topology |
 | `TRUSTED_PROXIES` | loopback + private ranges | Comma-separated CIDRs/IPs whose `X-Forwarded-For`/`X-Real-IP` headers are honoured when `TRUST_PROXY=true`; the right-most untrusted `X-Forwarded-For` hop is used. Configure the proxy to emit a single consolidated `X-Forwarded-For` header |
@@ -148,7 +138,7 @@ For a native app connecting to the bundled Compose database, use
 `DB_HOST=localhost`, `DB_PORT=5433`; for a separately installed database use its
 actual port (often 5432). Use `DB_SSLMODE` appropriate to that server. Set
 `OLLAMA_HOST=http://localhost:11434` for native local Ollama. Docker service
-names such as `pokget_ollama` do not resolve outside the Compose network.
+names such as `pokget_db` do not resolve outside the Compose network.
 `MIGRATIONS_PATH=migrations` is relative to the working directory.
 
 ## Troubleshooting and privacy
@@ -161,15 +151,16 @@ names such as `pokget_ollama` do not resolve outside the Compose network.
   Without it scans return "Card recognition is not configured on this server"
   instead of guessing a card.
 - **Model unavailable / timeout:** check the configured endpoint and
-  `docker compose exec pokget_ollama ollama list`. Pull the exact configured tag.
+  run `ollama list` on the `OLLAMA_HOST` machine. Pull the exact configured tag.
   A timeout preserves local review candidates; it is not a successful model match.
 - **Wrong or missing language/printing:** check catalog sync coverage and active
   localized records. UI English/German settings do not change the card language.
 - **Permission denied on cache/images:** fix ownership of the two writable bind
   mounts. Do not disable read-only filesystem or privilege restrictions.
-- **Database/Ollama exposure:** the Compose files publish PostgreSQL (5433) and
-  Ollama (11434) on `127.0.0.1` only, for native tools on the same host. Do not
-  widen these bindings; Ollama is not an authenticated API.
+- **Database/Ollama exposure:** the Compose files publish PostgreSQL (5433) on
+  `127.0.0.1` only, for native tools on the same host. Do not widen that binding.
+  Ollama is not an authenticated API: bind your own instance to localhost or a
+  firewalled network that only the app can reach.
 - **Private scans:** every scan uploads the cropped photo; nothing is recognized
   on the device. The Claude detector receives the photo; a configured primary LLM
   endpoint receives binder-name prompts. Choose only trusted endpoints and keep API keys

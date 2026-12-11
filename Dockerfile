@@ -12,7 +12,7 @@ COPY templates ./templates
 RUN npm run build:static && npm run check:static
 
 # Go build stage
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS builder
+FROM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS builder
 
 # Pure-Go build: no CGO, no native OCR libraries.
 ENV CGO_ENABLED=0
@@ -34,7 +34,10 @@ RUN go build -o main ./cmd/pokget && \
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 # Install runtime dependencies: Chromium for headless catalog scraping.
-RUN apk add --no-cache \
+# Bump the date to rebuild this layer: a cached one keeps packages that have
+# security fixes in the Alpine repository, and the image scan then fails.
+ARG APK_REFRESH=2026-12-11
+RUN echo "apk refresh ${APK_REFRESH}" && apk add --no-cache \
     libcrypto3 \
     libssl3 \
     chromium \
@@ -42,7 +45,8 @@ RUN apk add --no-cache \
     freetype \
     harfbuzz \
     ca-certificates \
-    ttf-freefont
+    ttf-freefont \
+    && apk upgrade --no-cache
 
 RUN addgroup -S -g 10001 pokget \
     && adduser -S -D -H -u 10001 -G pokget pokget \
