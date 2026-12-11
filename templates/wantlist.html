@@ -87,7 +87,7 @@
                         class="input mt-1">
                 </label>
                 <button data-i18n type="submit" class="btn-primary">Save</button>
-                <button data-i18n type="button" hx-post="/wantlist/delete" hx-target="#main-content" hx-confirm="Remove this card from your wantlist?"
+                <button data-i18n type="button" hx-post="/wantlist/delete" hx-target="#main-content" data-i18n-attrs="hx-confirm" hx-confirm="Remove this card from your wantlist?"
                     @htmx:before-request="mutationError = ''"
                     @htmx:after-request="if (!$event.detail.successful) mutationError = $event.detail.xhr.responseText.trim() || 'Unable to remove grail'"
                     hx-vals='{"item_id":"{{ .ID }}"}' class="btn-danger">Remove</button>

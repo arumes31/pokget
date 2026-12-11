@@ -275,7 +275,7 @@ func (s *LLMService) AutoSetupContext(ctx context.Context) {
 			Name string `json:"name"`
 		} `json:"models"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&tagsResp); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&tagsResp); err != nil {
 		slog.Error("LLM: Failed to decode tags response", "error", err)
 		return
 	}

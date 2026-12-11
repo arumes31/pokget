@@ -1,14 +1,16 @@
 <p align="center">
-  <img src="assets/readme/hero.svg" width="100%" alt="Pokget: scan a trading card, match the exact printing from a local catalog of 30 games, and track what it is worth.">
+  <img src="assets/readme/hero.svg?v=2" width="100%" alt="Pokget: scan a trading card, match the exact printing from a local catalog of 30 games, and track what it is worth.">
 </p>
 
 <p align="center">
   <a href="https://github.com/arumes31/pokget/actions/workflows/pipeline.yml"><img src="https://github.com/arumes31/pokget/actions/workflows/pipeline.yml/badge.svg?branch=main" alt="CI/CD Pipeline"></a>
-  <img src="https://img.shields.io/badge/Go-1.27.4-00ADD8?logo=go&logoColor=white" alt="Go 1.27.4">
+  <img src="https://img.shields.io/badge/Go-1.27.5-00ADD8?logo=go&logoColor=white" alt="Go 1.27.5">
   <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 18">
-  <img src="https://img.shields.io/badge/HTMX-3366CC?logo=htmx&logoColor=white" alt="HTMX">
+  <img src="https://img.shields.io/badge/HTMX-2-3366CC?logo=htmx&logoColor=white" alt="HTMX 2">
   <img src="https://img.shields.io/badge/license-MIT-593997" alt="MIT License">
 </p>
+
+# Pokget
 
 **Pokget** is a self-hosted vault for trading card collectors. Point your phone at a
 card, and the server identifies the exact printing from a local catalog, prices it in
@@ -19,18 +21,50 @@ PostgreSQL.
   <img src="assets/readme/scan-flow.svg" width="100%" alt="How a scan works: the phone crops and uploads the card, Claude Vision reads title, set and number, the catalog matches the exact printing with a perceptual-hash tie-break, and the vault attaches EUR and USD market prices.">
 </p>
 
-## ✨ What you get
+**Contents:** [Key features](#-key-features) · [Technology stack](#-technology-stack) ·
+[Architecture](#-project-architecture) · [Getting started](#-getting-started) ·
+[Project structure](#-project-structure) · [Card catalog](#-card-catalog) ·
+[Market prices](#-market-prices) · [Security](#-security) ·
+[Development workflow](#-development-workflow) · [Coding standards](#-coding-standards) ·
+[Testing](#-testing) · [Contributing](#-contributing) · [License](#-license)
+
+## ✨ Key features
 
 | | |
 | :--- | :--- |
 | 📷 **Scanner** | Full-screen mobile camera HUD. The cropped card goes to the server, where the Claude detector reads title, set, collector number and variant and matches them against the catalog. Uncatalogued cards get a synthetic record with market search links. |
 | 📚 **Catalog** | A local, versioned catalog of 30 trading card games in up to eight languages, imported from free public sources without API keys. |
 | 💶 **Prices** | Daily bulk prices from Scryfall, YGOPRODeck and TCGCSV, per-card TCGdex prices for Pokémon, hourly refresh for tracked cards, price history with 24h/7d change, and a per-account EUR/USD toggle. |
+| 🗂️ **Collection** | Binders, a wantlist, a trade view, CSV export, your own scan photo per card, and an opt-in public vault page. |
 | 📐 **Centering** | **Scan → Measure** compares a card's borders with PSA, BGS, CGC, SGC, TAG and ACE thresholds, entirely in the browser. See [the Measure guide](MEASURE.md). |
 | 🎮 **Progress** | XP for cards, scans and trades, ranks from `Novice Collector` to `Vault Master`, and set completion tracking. |
 | 🌗 **Display** | Light, Dark and System themes; English or German interface. Choices are saved in the browser. |
 
-## 🚀 Quick start
+## 🧰 Technology stack
+
+| Layer | Technology |
+| :--- | :--- |
+| Server | Go 1.27.5, `net/http` with gorilla/mux, sessions and CSRF; built with `CGO_ENABLED=0` |
+| Views | Server-rendered `html/template`, HTMX 2.0 and Alpine 3.17, Tailwind CSS 4.3 |
+| Client | Vanilla JavaScript, installable PWA with a service worker; every asset is served locally |
+| Database | PostgreSQL 18, plain SQL migrations (golang-migrate) |
+| Recognition | Claude Vision on the server, perceptual hashes (goimagehash) as the tie-break |
+| Tooling | Node.js 26 for asset builds and JavaScript tests, chromedp for browser tests, Docker and GitHub Actions |
+
+## 🧱 Project architecture
+
+<p align="center">
+  <img src="assets/readme/architecture.svg" width="100%" alt="Architecture: the browser PWA talks to one Go container. Requests pass security middleware, then handlers and services; background workers sync catalog, images and prices. The container stores data in PostgreSQL 18 and calls the Claude API and public catalog and price feeds.">
+</p>
+
+One process serves the UI and runs the background workers. A request passes the
+global middleware (request log, security headers, proxy trust, rate limit), then CSRF
+and authentication, then a handler that renders a template or an HTMX fragment.
+Workers keep the catalog, the reference-image fingerprints and the market prices
+current. Ownership is enforced in SQL: every query on a collector's row carries the
+session's `user_id`.
+
+## 🚀 Getting started
 
 ### Docker (recommended)
 
@@ -85,11 +119,9 @@ runs one scan at a time. Scans stay cancellable when the caller disconnects.
 
 ### Manual setup
 
-Install Go 1.27.4+ and Node.js 26. No C/C++ compiler, Tesseract or Leptonica is
-required: the server builds with `CGO_ENABLED=0`. PostgreSQL must be reachable;
-Chromium is needed for browser tests and headless scraping.
-Build the bundled static assets with `npm ci --ignore-scripts` followed by
-`npm run build:static`.
+Install Go 1.27.5+ and Node.js 26. No C/C++ compiler is required. PostgreSQL must be
+reachable; Chromium is needed for browser tests and headless scraping. Build the
+bundled static assets with `npm ci --ignore-scripts` followed by `npm run build:static`.
 
 Export the required `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and
 `SESSION_KEY` variables before `go run ./cmd/pokget`. **Native Go does not read
@@ -104,6 +136,21 @@ Install Pokget as an app to drop the browser bar:
 
 * **iOS (Safari)**: **Share** → **Add to Home Screen** → **Add**, then launch it from the home screen.
 * **Android (Chrome)**: **⋮** → **Install app** (or **Add to Home Screen**).
+
+## 📁 Project structure
+
+| Path | Responsibility |
+| :--- | :--- |
+| `cmd/pokget` | The server: routes, middleware wiring, workers, health endpoints. |
+| `cmd/catalog`, `cmd/pricegaps`, `cmd/scan_matrix`, `cmd/ui_scan_test` | Operator and verification tools: catalog sync, price coverage, detection accuracy, end-to-end scan. |
+| `internal/auth` | Middleware, hashing, rate limiting, session management. |
+| `internal/handlers` | HTMX-driven logic for dashboard, scan API and sharing. |
+| `internal/service` | Claude card detection, pHash tie-break, prices, LLM binder naming, mailer. |
+| `internal/catalog` | Versioned multi-TCG catalog, reference-image storage and fingerprints. |
+| `internal/worker` | Background catalog, image and price synchronization. |
+| `internal/db`, `migrations/` | Connection handling and SQL migrations. |
+| `templates/`, `static/` | Views, JavaScript, CSS, fonts and the service worker. |
+| `scripts/` | Asset build, JavaScript tests, container smoke test, review helper. |
 
 ## 📚 Card catalog
 
@@ -211,29 +258,58 @@ startup and every `PRICE_BULK_INTERVAL_HOURS` (default 24); tracked cards refres
 `PRICE_SYNC_INTERVAL_MINUTES` (default 60). `go run ./cmd/pricegaps` reports coverage per
 game, language and rarity.
 
-## 🛡️ Security
+## 🔒 Security
 
-* **Private notes**: Card notes are never shown on public vault pages. They are stored unencrypted in PostgreSQL, so protect database access and backups.
-* **Brute-force protection**: Token-bucket rate limiting per IP (IPv6 per /64), a per-account failed-login limit, and a cap on concurrent password hashing.
-* **Accounts**: New passwords need at least 12 characters; email verification links expire after 24 hours and are stored hashed. Confirming the link asks for the account password; registering an unverified address again replaces its password, so only the inbox owner who knows the latest password can activate it.
-* **Audit logging**: Every sensitive action (Login, Register, Add Card) is logged to the immutable `audit_logs` table.
 * **Sessions**: Signed and encrypted HttpOnly/Secure session cookies. Logging out or changing the password revokes the account's sessions on every device.
-* **Validation**: Mandatory password confirmation during registration and CSRF protection on all POST methods.
+* **Requests**: CSRF tokens plus a cross-origin check on every state-changing route; CSP, HSTS (over HTTPS), `X-Frame-Options`, `nosniff`, Referrer-Policy and Permissions-Policy on every response, including 404s.
+* **Brute-force protection**: Token-bucket rate limiting per IP (IPv6 per /64), a failed-attempt lockout for login, password change and account deletion, and a cap on concurrent password hashing.
+* **Accounts**: New passwords need at least 12 characters; email verification links expire after 24 hours and are stored hashed. Confirming the link asks for the account password; registering an unverified address again replaces its password, so only the inbox owner who knows the latest password can activate it. A failed login gives the same answer whether the password is wrong or the address is unverified.
+* **Your data**: **Settings → Delete account** erases the account, collection, wantlist, audit entries and stored photos after a password check. Photos are set aside first and restored if the deletion fails. Turning the public vault off revokes its link; turning it on again creates a new one.
+* **Private notes**: Card notes are never shown on public vault pages. They are stored unencrypted in PostgreSQL, so protect database access and backups.
+* **Audit logging**: Sensitive actions (Login, Register, Add Card) are written to the `audit_logs` table with the account ID. Neither the application log nor new audit entries contain passwords, tokens or email addresses.
+* **Uploads**: Scan photos are size- and dimension-checked before decoding, stored outside the web root under validated names, and served only to their owner.
 
-See [SECURITY.md](SECURITY.md) to report a vulnerability.
+Set `BASE_URL` to the public `https://` address so verification emails link to it, and
+keep `SECURE_COOKIES=true` (the default) outside local HTTP testing. The Content
+Security Policy still allows inline and evaluated scripts because the standard Alpine
+build needs them, so template escaping is the XSS defence. See
+[SECURITY.md](SECURITY.md) to report a vulnerability.
 
-## 🏗️ Project layout
+## 🔁 Development workflow
 
-| Package | Responsibility |
+1. Work on the `test` branch; never commit to `main`.
+2. Run the relevant suites locally (see [Testing](#-testing)), push, and open a pull request against `main`.
+3. Wait for a green pipeline: unit and race shards, browser tests, lint, `gosec`/`govulncheck`, JavaScript asset tests and the container smoke test.
+4. Request a review with `node scripts/coderabbit-review.mjs --pr <number> --wait` and fix blocking findings before merging.
+5. Merge with `gh pr merge <pr> --merge`. The `main` pipeline builds and publishes the image to GHCR; deploy that image and check `/health/ready`.
+
+[AGENTS.md](AGENTS.md) has the full workflow, toolchain notes and the price-matching rules.
+
+## 📏 Coding standards
+
+* Go code passes `gofmt` and `golangci-lint`; SQL always uses placeholders, and every query on a user-owned row binds `user_id`.
+* Templates rely on `html/template` escaping: no `template.HTML`, no `x-html`, no user text inside Alpine expressions.
+* Static assets are hosted locally and referenced with `?v={{ .BuildVersion }}`; a test fails otherwise.
+* User-visible strings are translatable: `data-i18n` in templates and a German entry in `static/js/i18n.js`.
+* Scanner styles live in `static/css/styles.css`; the HUD accent comes from `--tcg-accent`, one `[data-game]` palette per game.
+* Buttons without visible text get a tooltip; buttons with text do not.
+
+## 🧪 Testing
+
+| Suite | Command |
 | :--- | :--- |
-| `internal/auth` | Middleware, hashing, rate limiting, session management. |
-| `internal/service` | Claude card detection, pHash tie-break, prices, LLM binder naming, mailer. |
-| `internal/handlers` | HTMX-driven logic for dashboard, scan API and sharing. |
-| `internal/catalog` | Versioned multi-TCG catalog, reference-image storage and fingerprints. |
-| `internal/worker` | Background catalog, image and price synchronization. |
-| `internal/db` | Interface-based SQL management and automated migrations. |
+| Go unit tests | `go test -timeout=10m -count=1 ./...` |
+| Race detector | `go test -race -timeout=8m -count=1 ./internal/service` |
+| Browser (chromedp, needs `POKGET_CHROME_PATH`) | `go test -timeout=3m -count=1 -v ./cmd/ui_scan_test` |
+| JavaScript, translations, asset build | `npm run build:static && npm run check:static && npm run test:static` |
+| Production container | `docker build -t pokget:verification . && bash scripts/container-smoke.sh pokget:verification` |
+| Price coverage gate | `go run ./cmd/pricegaps -fail-under-usd 80 -fail-under-eur 80` |
 
-## 🔧 Operations
+The container gate starts PostgreSQL on an isolated network, applies every migration,
+checks the application health and runtime dependencies, then verifies a complete
+dump/restore into a second database. Historical migrations that cannot be reversed
+without data loss are listed in `migrations/irreversible.txt` rather than given unsafe
+down scripts.
 
 <details>
 <summary><b>Scan diagnostics</b></summary>
@@ -288,34 +364,21 @@ matches it.
 </details>
 
 <details>
-<summary><b>Verification gates</b></summary>
-
-Pull requests run bounded unit and race-detector shards, rendered mobile and
-service-worker lifecycle tests, static asset tests, and a production-container
-smoke test. The container gate starts PostgreSQL on
-an isolated network, applies every migration, checks the application health and
-runtime dependencies, then verifies a complete dump/restore into a second
-database. Historical migrations that cannot be reversed without data loss are
-listed in `migrations/irreversible.txt` rather than given unsafe down scripts.
-
-Useful local checks:
-
-```bash
-go test -timeout=10m -count=1 ./...
-go test -race -timeout=8m -count=1 ./internal/service
-go test -timeout=3m -count=1 -v ./cmd/ui_scan_test
-docker build -t pokget:verification .
-bash scripts/container-smoke.sh pokget:verification
-```
-
-</details>
-
-<details>
 <summary><b>Translations</b></summary>
 
 Run `npm run test:translations` to check translation behavior and coverage. These checks also run in `npm run test:static` and CI. Mark interface text with `data-i18n` and accessibility text with `data-i18n-attrs="aria-label placeholder"`, then add German copy to `static/js/i18n.js`. Keep user content separate; use numbered placeholders for messages containing values. The coverage guard checks templates, authored JavaScript UI messages, and literal handler errors/notifications, and rejects missing translations or markers. Card names and personal content are not translated.
 
 </details>
+
+## 🤝 Contributing
+
+Issues and pull requests are welcome. Follow the [development workflow](#-development-workflow),
+add a test for new logic, keep new strings translatable, and update this README when
+behaviour changes. Good starting points for the house style are
+`internal/handlers/settings.go` (handler with validation and ownership checks),
+`internal/service/photo_store.go` (small service with path validation) and
+`scripts/scanner.test.cjs` (JavaScript spec). Report vulnerabilities privately as
+described in [SECURITY.md](SECURITY.md).
 
 ## 📜 License
 

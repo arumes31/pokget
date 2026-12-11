@@ -460,8 +460,9 @@ func TestHandlers(t *testing.T) {
 
 		h.Login(rr, req)
 
-		if rr.Code != http.StatusForbidden {
-			t.Errorf("Expected status 403, got %d", rr.Code)
+		// Same answer as a wrong password, so login is no account oracle.
+		if rr.Code != http.StatusUnauthorized || strings.TrimSpace(rr.Body.String()) != loginFailedMessage {
+			t.Errorf("status = %d, body = %q", rr.Code, rr.Body.String())
 		}
 	})
 
