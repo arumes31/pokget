@@ -338,7 +338,7 @@
                 </div>
             </form>
             <button data-i18n type="button" :disabled="!editReady" hx-post="/portfolio/delete" hx-include="#edit-item-id" hx-swap="none"
-                hx-confirm="Remove this card from your vault?"
+                data-i18n-attrs="hx-confirm" hx-confirm="Remove this card from your vault?"
                 @htmx:after-request="if ($event.detail.successful) { showEditModal = false; htmx.ajax('GET', currentFragmentPath(), { target: '#main-content', source: document.getElementById('main-content') }).catch(() => {}); $nextTick(() => { if (!showEditModal) editTrigger?.focus() }) } else { editError = $event.detail.xhr.responseText.trim() || 'Unable to remove card' }"
                 class="btn-danger w-full">
                 Remove from vault

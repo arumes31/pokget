@@ -74,7 +74,8 @@ func buildRouter(cfg *config.Config, database *sql.DB, h *handlers.Handler) *mux
 	web.HandleFunc("/auth/login", h.Login).Methods("POST")
 	web.Handle("/auth/resend", auth.AuthRateLimitMiddleware(http.HandlerFunc(h.ResendVerification))).Methods("POST")
 	web.HandleFunc("/auth/confirm", h.ConfirmEmail).Methods("GET")
-	web.HandleFunc("/auth/confirm", h.ProcessConfirmEmail).Methods("POST")
+	// Each attempt costs a bcrypt check, so it shares the strict per-IP limit.
+	web.Handle("/auth/confirm", auth.AuthRateLimitMiddleware(http.HandlerFunc(h.ProcessConfirmEmail))).Methods("POST")
 	web.HandleFunc("/auth/logout", h.Logout).Methods("POST")
 	web.HandleFunc("/vault/{slug}", h.PublicVault).Methods("GET")
 	web.HandleFunc("/errors", h.ErrorDatabase).Methods("GET")
@@ -90,12 +91,14 @@ func buildRouter(cfg *config.Config, database *sql.DB, h *handlers.Handler) *mux
 	protected.HandleFunc("/centering", h.Centering).Methods("GET")
 	protected.HandleFunc("/binders", h.Binders).Methods("GET")
 	protected.HandleFunc("/binders/create", h.CreateBinder).Methods("POST")
-	protected.HandleFunc("/binders/auto-name", h.AutoNameBinder).Methods("POST")
+	// One LLM request per call: rate limited like the scanner.
+	protected.Handle("/binders/auto-name", auth.ScanRateLimitMiddleware(http.HandlerFunc(h.AutoNameBinder))).Methods("POST")
 	protected.HandleFunc("/binders/{id}", h.BinderDetail).Methods("GET")
 	protected.HandleFunc("/trade", h.Trade).Methods("GET")
 	protected.HandleFunc("/settings", h.Settings).Methods("GET", "POST")
 	protected.HandleFunc("/settings/change-password", h.ChangePassword).Methods("POST") // BUG-M11: Route for password change with session invalidation
 	protected.HandleFunc("/settings/public-profile", h.UpdatePublicProfile).Methods("POST")
+	protected.HandleFunc("/settings/delete-account", h.DeleteAccount).Methods("POST")
 	protected.HandleFunc("/portfolio/add", h.AddCardToPortfolio).Methods("POST")
 	// Literal paths must precede /portfolio/{id}, which would otherwise match them.
 	protected.HandleFunc("/portfolio/export", h.ExportPortfolioCSV).Methods("GET")
