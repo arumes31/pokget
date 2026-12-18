@@ -57,7 +57,7 @@ func TestResponsivePagesAndCollectionFormatting(t *testing.T) {
 						if len(issues) != 0 {
 							t.Errorf("rendered page issues: %v", issues)
 						}
-						if dir := os.Getenv("POKGET_UI_SCREENSHOT_DIR"); dir != "" {
+						if dir := os.Getenv("RCARD_UI_SCREENSHOT_DIR"); dir != "" {
 							var shot []byte
 							if err := chromedp.Do(ctx, captureScreenshotInto(&shot)); err != nil {
 								t.Fatal(err)
@@ -141,7 +141,7 @@ func TestStandaloneAccountAndPublicVault(t *testing.T) {
 				if route.name == "public" && !strings.Contains(body, "24.95") {
 					t.Errorf("public vault did not render decimal price: %s", body)
 				}
-				if dir := os.Getenv("POKGET_UI_SCREENSHOT_DIR"); dir != "" {
+				if dir := os.Getenv("RCARD_UI_SCREENSHOT_DIR"); dir != "" {
 					var shot []byte
 					if err := chromedp.Do(ctx, captureScreenshotInto(&shot)); err != nil {
 						t.Fatal(err)
@@ -161,7 +161,7 @@ func TestStandaloneAccountAndPublicVault(t *testing.T) {
 func loadReviewRoute(route string) action {
 	view := map[string]string{"/dashboard": "home", "/wantlist": "wantlist", "/binders": "binders", "/binders/test": "binders", "/errors": "errors", "/trade": "trade", "/settings": "settings"}[route]
 	return chromedp.Steps(
-		evaluate(`window.dispatchEvent(new CustomEvent('pokget-view-change', {detail: {view: '`+view+`'}}))`),
+		evaluate(`window.dispatchEvent(new CustomEvent('rcard-view-change', {detail: {view: '`+view+`'}}))`),
 		evaluate(`(() => {
 			const main = document.querySelector('#main-content');
 			delete main.dataset.reviewReady;

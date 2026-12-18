@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/auth"
+	"rcard/internal/auth"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/shopspring/decimal"
@@ -75,7 +75,7 @@ func TestExportPortfolioCSV(t *testing.T) {
 		if ct := rr.Header().Get("Content-Type"); !strings.Contains(ct, "text/csv") {
 			t.Errorf("expected text/csv Content-Type, got %q", ct)
 		}
-		if cd := rr.Header().Get("Content-Disposition"); !strings.Contains(cd, "attachment; filename=\"pokget-vault-") {
+		if cd := rr.Header().Get("Content-Disposition"); !strings.Contains(cd, "attachment; filename=\"rcard-vault-") {
 			t.Errorf("expected attachment Content-Disposition, got %q", cd)
 		}
 

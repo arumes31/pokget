@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type bulkTransport func(*http.Request) (*http.Response, error)

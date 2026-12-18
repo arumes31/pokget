@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 type primarySecurityTransport func(*http.Request) (*http.Response, error)

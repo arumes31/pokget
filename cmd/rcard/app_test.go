@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/handlers"
-	"pokget/internal/service"
+	"rcard/internal/handlers"
+	"rcard/internal/service"
 
 	"github.com/DATA-DOG/go-sqlmock"
 )
@@ -22,15 +22,15 @@ import (
 func TestDeriveKey(t *testing.T) {
 	t.Parallel()
 
-	key := deriveKey("master-key", "pokget:csrf:auth")
+	key := deriveKey("master-key", "rcard:csrf:auth")
 	if len(key) != 32 {
 		t.Fatalf("deriveKey length = %d, want 32", len(key))
 	}
-	again := deriveKey("master-key", "pokget:csrf:auth")
+	again := deriveKey("master-key", "rcard:csrf:auth")
 	if string(key) != string(again) {
 		t.Fatal("deriveKey is not deterministic")
 	}
-	other := deriveKey("master-key", "pokget:crypto:aes256")
+	other := deriveKey("master-key", "rcard:crypto:aes256")
 	if string(key) == string(other) {
 		t.Fatal("deriveKey returns the same key for different purposes")
 	}

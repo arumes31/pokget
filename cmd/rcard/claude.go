@@ -25,9 +25,9 @@ import (
 	"log/slog"
 	"time"
 
-	"pokget/internal/claudedetect"
-	"pokget/internal/config"
-	"pokget/internal/service"
+	"rcard/internal/claudedetect"
+	"rcard/internal/config"
+	"rcard/internal/service"
 )
 
 // configureClaudeDetector instantiates the Claude card detection client and

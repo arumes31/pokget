@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 // TCGCSVProvider is a generic provider for games cataloged via TCGplayer's open TCGCSV mirror.

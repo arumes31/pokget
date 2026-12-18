@@ -24,10 +24,10 @@ import (
 	"database/sql"
 	"net/http"
 
-	"pokget/internal/auth"
-	"pokget/internal/config"
-	"pokget/internal/handlers"
-	"pokget/internal/middleware"
+	"rcard/internal/auth"
+	"rcard/internal/config"
+	"rcard/internal/handlers"
+	"rcard/internal/middleware"
 
 	"github.com/gorilla/mux"
 )
@@ -40,7 +40,7 @@ func buildRouter(cfg *config.Config, database *sql.DB, h *handlers.Handler) *mux
 	registerHealthRoutes(r, database)
 
 	// CSRF Protection
-	csrfKey := deriveKey(cfg.Auth.SessionKey, "pokget:csrf:auth")
+	csrfKey := deriveKey(cfg.Auth.SessionKey, "rcard:csrf:auth")
 	csrfMiddleware := newCSRFMiddleware(csrfKey, cfg.App.SecureCookies)
 
 	// Static files (Exempt from CSRF)

@@ -1,6 +1,6 @@
 package source
 
-import "pokget/internal/catalog"
+import "rcard/internal/catalog"
 
 func DefaultProviders(options HTTPOptions, language string, maxWeissPages int) []catalog.Provider {
 	return []catalog.Provider{

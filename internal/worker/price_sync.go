@@ -27,8 +27,8 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
-	"pokget/internal/models"
-	"pokget/internal/service"
+	"rcard/internal/models"
+	"rcard/internal/service"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -513,7 +513,7 @@ func (w *DataSyncWorker) acquireCycle(
 	if w.lease == nil {
 		return func() error { return nil }, true, nil
 	}
-	return w.lease.Acquire(ctx, "pokget:data-sync:"+name)
+	return w.lease.Acquire(ctx, "rcard:data-sync:"+name)
 }
 
 func (w *DataSyncWorker) releaseCycle(release func() error, name string) {

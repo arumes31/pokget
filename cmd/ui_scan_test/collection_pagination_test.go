@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 
 	"github.com/chromedp/chromedp"
 	"github.com/shopspring/decimal"

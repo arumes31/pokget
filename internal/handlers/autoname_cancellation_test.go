@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/service"
+	"rcard/internal/service"
 )
 
 type binderCancellationTransport func(*http.Request) (*http.Response, error)

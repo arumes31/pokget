@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"pokget/internal/auth"
+	"rcard/internal/auth"
 	"strings"
 	"testing"
 
@@ -26,7 +26,7 @@ func TestCSRFMiddlewareAcceptsSameOriginPlaintextHTTP(t *testing.T) {
 		writer.WriteHeader(http.StatusNoContent)
 	}))
 
-	getRequest := httptest.NewRequest(http.MethodGet, "http://pokget.test/auth", nil)
+	getRequest := httptest.NewRequest(http.MethodGet, "http://rcard.test/auth", nil)
 	getResponse := httptest.NewRecorder()
 	handler.ServeHTTP(getResponse, getRequest)
 	if getResponse.Code != http.StatusOK {
@@ -39,9 +39,9 @@ func TestCSRFMiddlewareAcceptsSameOriginPlaintextHTTP(t *testing.T) {
 	}
 
 	form := url.Values{"gorilla.csrf.Token": {token}}
-	postRequest := httptest.NewRequest(http.MethodPost, "http://pokget.test/auth/login", strings.NewReader(form.Encode()))
+	postRequest := httptest.NewRequest(http.MethodPost, "http://rcard.test/auth/login", strings.NewReader(form.Encode()))
 	postRequest.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	postRequest.Header.Set("Origin", "http://pokget.test")
+	postRequest.Header.Set("Origin", "http://rcard.test")
 	for _, cookie := range cookies {
 		postRequest.AddCookie(cookie)
 	}
@@ -277,7 +277,7 @@ func TestCSRFMiddlewareSecureMode(t *testing.T) {
 		_, _ = io.WriteString(writer, csrf.Token(request))
 	}))
 
-	request := httptest.NewRequest(http.MethodGet, "https://pokget.test/auth", nil)
+	request := httptest.NewRequest(http.MethodGet, "https://rcard.test/auth", nil)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusOK {
@@ -304,7 +304,7 @@ func TestCSRFMiddlewareRejectsCrossSiteRequests(t *testing.T) {
 	}))
 
 	// Rejected by the cross-origin layer before the token check runs.
-	request := httptest.NewRequest(http.MethodPost, "https://pokget.test/auth/logout", nil)
+	request := httptest.NewRequest(http.MethodPost, "https://rcard.test/auth/logout", nil)
 	request.Header.Set("Sec-Fetch-Site", "cross-site")
 	request.Header.Set("Origin", "https://attacker.test")
 	response := httptest.NewRecorder()

@@ -9,7 +9,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 
-	"pokget/internal/service"
+	"rcard/internal/service"
 )
 
 func priceCardRow() *sqlmock.Rows {

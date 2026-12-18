@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/models"
-	"pokget/internal/service"
+	"rcard/internal/models"
+	"rcard/internal/service"
 
 	"github.com/DATA-DOG/go-sqlmock"
 )

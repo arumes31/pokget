@@ -9,7 +9,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"pokget/internal/auth"
+	"rcard/internal/auth"
 
 	"github.com/gorilla/csrf"
 	"golang.org/x/crypto/bcrypt"

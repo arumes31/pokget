@@ -27,7 +27,7 @@ import (
 	"math"
 	"time"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 const fingerprintProgressTimeout = 5 * time.Second

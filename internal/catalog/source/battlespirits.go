@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 // BattleSpiritsSagaOfficialProvider ingests Battle Spirits Saga cards from Bandai's official website.

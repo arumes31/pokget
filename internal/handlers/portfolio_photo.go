@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"pokget/internal/auth"
-	"pokget/internal/models"
-	"pokget/internal/service"
+	"rcard/internal/auth"
+	"rcard/internal/models"
+	"rcard/internal/service"
 
 	"github.com/gorilla/mux"
 	"github.com/shopspring/decimal"

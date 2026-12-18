@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 // DBSMastersOfficialProvider ingests Dragon Ball Super Card Game (Masters)

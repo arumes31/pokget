@@ -1,18 +1,18 @@
 <p align="center">
-  <img src="assets/readme/hero.svg?v=2" width="100%" alt="Pokget: scan a trading card, match the exact printing from a local catalog of 30 games, and track what it is worth.">
+  <img src="assets/readme/hero.svg?v=2" width="100%" alt="Rcard: scan a trading card, match the exact printing from a local catalog of 30 games, and track what it is worth.">
 </p>
 
 <p align="center">
-  <a href="https://github.com/arumes31/pokget/actions/workflows/pipeline.yml"><img src="https://github.com/arumes31/pokget/actions/workflows/pipeline.yml/badge.svg?branch=main" alt="CI/CD Pipeline"></a>
+  <a href="https://github.com/arumes31/rcard/actions/workflows/pipeline.yml"><img src="https://github.com/arumes31/rcard/actions/workflows/pipeline.yml/badge.svg?branch=main" alt="CI/CD Pipeline"></a>
   <img src="https://img.shields.io/badge/Go-1.27.5-00ADD8?logo=go&logoColor=white" alt="Go 1.27.5">
   <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 18">
   <img src="https://img.shields.io/badge/HTMX-2-3366CC?logo=htmx&logoColor=white" alt="HTMX 2">
   <img src="https://img.shields.io/badge/license-MIT-593997" alt="MIT License">
 </p>
 
-# Pokget
+# Rcard
 
-**Pokget** is a self-hosted vault for trading card collectors. Point your phone at a
+**Rcard** is a self-hosted vault for trading card collectors. Point your phone at a
 card, and the server identifies the exact printing from a local catalog, prices it in
 EUR and USD, and files it in your collection. It runs as one Go container next to
 PostgreSQL.
@@ -96,8 +96,16 @@ docker compose -f docker-compose.ghcr.yml pull
 docker compose -f docker-compose.ghcr.yml up -d
 ```
 
-Choose a published tag or digest with `POKGET_IMAGE`. A PR does not publish `latest`;
+Choose a published tag or digest with `RCARD_IMAGE`. A PR does not publish `latest`;
 use a source build to test unmerged changes.
+
+### Upgrading from Pokget
+
+Rcard was called Pokget. The image is now `ghcr.io/arumes31/rcard` and the app
+container is `rcard_app`; stop the old `pokget_app` container before starting it.
+Stored data keeps its old names on purpose, so an upgrade needs no migration: the
+database service, name and user stay `pokget_db`/`pokget_user`, sessions stay valid,
+and browsers keep their saved language, theme and scanner settings.
 
 ### Claude Vision
 
@@ -124,7 +132,7 @@ reachable; Chromium is needed for browser tests and headless scraping. Build the
 bundled static assets with `npm ci --ignore-scripts` followed by `npm run build:static`.
 
 Export the required `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and
-`SESSION_KEY` variables before `go run ./cmd/pokget`. **Native Go does not read
+`SESSION_KEY` variables before `go run ./cmd/rcard`. **Native Go does not read
 `.env` automatically.** Adapt the template's Compose URLs to localhost and your
 actual database port; see [the native configuration guide](CONFIGURATION.md#native-processes).
 Logs use readable `key=value` text by default; use `LOG_FORMAT=json` for a
@@ -132,7 +140,7 @@ structured-log collector.
 
 ### Install on a phone
 
-Install Pokget as an app to drop the browser bar:
+Install Rcard as an app to drop the browser bar:
 
 * **iOS (Safari)**: **Share** → **Add to Home Screen** → **Add**, then launch it from the home screen.
 * **Android (Chrome)**: **⋮** → **Install app** (or **Add to Home Screen**).
@@ -141,7 +149,7 @@ Install Pokget as an app to drop the browser bar:
 
 | Path | Responsibility |
 | :--- | :--- |
-| `cmd/pokget` | The server: routes, middleware wiring, workers, health endpoints. |
+| `cmd/rcard` | The server: routes, middleware wiring, workers, health endpoints. |
 | `cmd/catalog`, `cmd/pricegaps`, `cmd/scan_matrix`, `cmd/ui_scan_test` | Operator and verification tools: catalog sync, price coverage, detection accuracy, end-to-end scan. |
 | `internal/auth` | Middleware, hashing, rate limiting, session management. |
 | `internal/handlers` | HTMX-driven logic for dashboard, scan API and sharing. |
@@ -300,9 +308,9 @@ build needs them, so template escaping is the XSS defence. See
 | :--- | :--- |
 | Go unit tests | `go test -timeout=10m -count=1 ./...` |
 | Race detector | `go test -race -timeout=8m -count=1 ./internal/service` |
-| Browser (chromedp, needs `POKGET_CHROME_PATH`) | `go test -timeout=3m -count=1 -v ./cmd/ui_scan_test` |
+| Browser (chromedp, needs `RCARD_CHROME_PATH`) | `go test -timeout=3m -count=1 -v ./cmd/ui_scan_test` |
 | JavaScript, translations, asset build | `npm run build:static && npm run check:static && npm run test:static` |
-| Production container | `docker build -t pokget:verification . && bash scripts/container-smoke.sh pokget:verification` |
+| Production container | `docker build -t rcard:verification . && bash scripts/container-smoke.sh rcard:verification` |
 | Price coverage gate | `go run ./cmd/pricegaps -fail-under-usd 80 -fail-under-eur 80` |
 
 The container gate starts PostgreSQL on an isolated network, applies every migration,

@@ -1,6 +1,6 @@
 # Agent guide
 
-Pokget is a Go (net/http + gorilla/mux) web app with server-rendered
+Rcard is a Go (net/http + gorilla/mux) web app with server-rendered
 `html/template` views, vanilla JS assets in `static/`, and Alpine/HTMX on the
 client. CI runs Go tests, Playwright-less chromedp UI tests, Node asset tests,
 gosec/govulncheck, container smoke tests and publishes the image to GHCR. The
@@ -14,7 +14,7 @@ production host pulls that image (`dr-dnode01`).
   minification and the JavaScript specs; Docker `node:26-alpine` works too.
   On the Windows build machine a portable Node lives in `D:\BUILD\_nodetool`
   (`node.exe`, `npm.cmd`).
-- chromedp UI tests need a browser: set `POKGET_CHROME_PATH` (Edge/Chrome).
+- chromedp UI tests need a browser: set `RCARD_CHROME_PATH` (Edge/Chrome).
 - `graphify hook install` pins the absolute interpreter path in `.git/hooks/*`.
   Re-run it on a new machine/venv, otherwise commits print
   "could not locate a Python with graphify installed".

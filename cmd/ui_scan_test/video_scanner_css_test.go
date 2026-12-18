@@ -12,7 +12,7 @@ import (
 
 func captureVideoCSS(t *testing.T, ctx context.Context, name string) {
 	t.Helper()
-	directory := os.Getenv("POKGET_MOBILE_SCREENSHOT_DIR")
+	directory := os.Getenv("RCARD_MOBILE_SCREENSHOT_DIR")
 	if directory == "" {
 		return
 	}

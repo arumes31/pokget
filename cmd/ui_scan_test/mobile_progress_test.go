@@ -91,7 +91,7 @@ func TestMobileScannerSeparatesCameraAndControls(t *testing.T) {
 			};
 		})()`, &layout),
 	}
-	if screenshotDir := os.Getenv("POKGET_MOBILE_SCREENSHOT_DIR"); screenshotDir != "" {
+	if screenshotDir := os.Getenv("RCARD_MOBILE_SCREENSHOT_DIR"); screenshotDir != "" {
 		if err := os.MkdirAll(screenshotDir, 0o750); err != nil {
 			t.Fatalf("create screenshot directory: %v", err)
 		}
@@ -155,7 +155,7 @@ func TestScannerResponsiveWorkspace(t *testing.T) {
 			if len(issues) != 0 {
 				t.Errorf("scanner layout: %v", issues)
 			}
-			if dir := os.Getenv("POKGET_UI_SCREENSHOT_DIR"); dir != "" {
+			if dir := os.Getenv("RCARD_UI_SCREENSHOT_DIR"); dir != "" {
 				var shot []byte
 				if err := chromedp.Do(ctx, captureScreenshotInto(&shot)); err != nil {
 					t.Fatal(err)
@@ -192,7 +192,7 @@ func TestMobileScanProgressOccupiesViewportAndCancels(t *testing.T) {
 	} {
 		t.Run(viewport.name, func(t *testing.T) {
 			screenshotPath := ""
-			if screenshotDir := os.Getenv("POKGET_MOBILE_SCREENSHOT_DIR"); screenshotDir != "" {
+			if screenshotDir := os.Getenv("RCARD_MOBILE_SCREENSHOT_DIR"); screenshotDir != "" {
 				if err := os.MkdirAll(screenshotDir, 0o750); err != nil {
 					t.Fatalf("create screenshot directory: %v", err)
 				}
@@ -351,7 +351,7 @@ func newScannerProgressServer(t *testing.T) *httptest.Server {
 }
 
 func mobileTestChromePath() string {
-	if configured := os.Getenv("POKGET_CHROME_PATH"); configured != "" {
+	if configured := os.Getenv("RCARD_CHROME_PATH"); configured != "" {
 		if _, err := os.Stat(configured); err == nil {
 			return configured
 		}

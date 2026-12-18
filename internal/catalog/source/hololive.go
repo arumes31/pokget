@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	"github.com/PuerkitoBio/goquery"
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 // HololiveProvider imports cards for the hololive Official Card Game (by Cover Corp & Bushiroad).

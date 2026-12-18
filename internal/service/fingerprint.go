@@ -24,7 +24,7 @@ import (
 	"fmt"
 	"image"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 
 	"github.com/corona10/goimagehash"
 )

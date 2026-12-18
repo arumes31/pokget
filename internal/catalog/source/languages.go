@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 const DefaultLanguages = "en,de,ja,fr,zh-cn,zh-tw,ko,es"

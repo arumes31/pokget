@@ -11,7 +11,7 @@ import (
 	"os"
 	"strings"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type ScryfallProvider struct {
@@ -99,7 +99,7 @@ func (p *ScryfallProvider) Fetch(ctx context.Context, request catalog.FetchReque
 
 	// Database writes may take longer than the HTTP client's download timeout.
 	// Finish and close the bounded download before emitting any records.
-	bulkFile, err := os.CreateTemp("", "pokget-scryfall-*.jsonl.gz")
+	bulkFile, err := os.CreateTemp("", "rcard-scryfall-*.jsonl.gz")
 	if err != nil {
 		return result, fmt.Errorf("scryfall: create bulk download: %w", err)
 	}

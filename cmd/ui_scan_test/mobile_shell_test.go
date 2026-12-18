@@ -9,7 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"pokget/internal/models"
+	"rcard/internal/models"
 	"strings"
 	"testing"
 	"time"
@@ -90,7 +90,7 @@ func TestMobilePrimaryPagesStayInsideViewport(t *testing.T) {
 					};
 				})()`, &layout),
 			}
-			if screenshotDir := os.Getenv("POKGET_MOBILE_SCREENSHOT_DIR"); screenshotDir != "" {
+			if screenshotDir := os.Getenv("RCARD_MOBILE_SCREENSHOT_DIR"); screenshotDir != "" {
 				if err := os.MkdirAll(screenshotDir, 0o750); err != nil {
 					t.Fatalf("create screenshot directory: %v", err)
 				}

@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 // UniVersusProvider imports cards for the UniVersus Collectible Card Game (by UVS Games) from UVS Ultra.

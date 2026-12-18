@@ -3,8 +3,8 @@ package service
 import (
 	"testing"
 
-	"pokget/internal/claudedetect"
-	"pokget/internal/models"
+	"rcard/internal/claudedetect"
+	"rcard/internal/models"
 )
 
 // A genuine photo of the Wizards Black Star promo Mew #8 stayed in review at

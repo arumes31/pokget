@@ -158,7 +158,7 @@ func (p *ImageProcessor) Process(ctx context.Context, job ImageJob) (_ ReadyImag
 		return ReadyImage{}, NewImageProcessError(ImageFailurePermanent, fmt.Errorf("catalog: creating image request: %w", err))
 	}
 	request.Header.Set("Accept", "image/jpeg, image/png, image/webp")
-	request.Header.Set("User-Agent", "pokget-catalog-image-worker/1")
+	request.Header.Set("User-Agent", "rcard-catalog-image-worker/1")
 
 	client := *p.client
 	previousRedirectCheck := client.CheckRedirect

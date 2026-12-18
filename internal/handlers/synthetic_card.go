@@ -28,8 +28,8 @@ import (
 	"log/slog"
 	"strings"
 
-	"pokget/internal/catalog"
-	"pokget/internal/models"
+	"rcard/internal/catalog"
+	"rcard/internal/models"
 )
 
 // Limits for collector-supplied fields of a synthetic (uncataloged) card. The
@@ -109,7 +109,7 @@ func (h *Handler) persistSyntheticCard(ctx context.Context, card models.Card) {
 	// the UI then cannot add the card it just offered.
 	if _, err := h.DB.ExecContext(ctx, `
 		INSERT INTO catalog_sources (id, game, name, base_url, coverage_note)
-		VALUES ('claude', 'multiple', 'Claude detection', 'https://pokget.local/claude',
+		VALUES ('claude', 'multiple', 'Claude detection', 'https://rcard.local/claude',
 			'Cards detected by the scan model that are not yet in a synced catalog.')
 		ON CONFLICT (id) DO NOTHING
 	`); err != nil {

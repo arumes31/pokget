@@ -33,13 +33,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"pokget/internal/catalog"
-	"pokget/internal/catalog/source"
-	"pokget/internal/config"
-	"pokget/internal/db"
-	"pokget/internal/handlers"
-	"pokget/internal/service"
-	"pokget/internal/worker"
+	"rcard/internal/catalog"
+	"rcard/internal/catalog/source"
+	"rcard/internal/config"
+	"rcard/internal/db"
+	"rcard/internal/handlers"
+	"rcard/internal/service"
+	"rcard/internal/worker"
 )
 
 // appServices groups the services and background workers built from the
@@ -94,7 +94,7 @@ func initServices(cfg *config.Config, database *sql.DB, fingerprintIndexDirty *a
 		if cfg.Catalog.Enabled {
 			httpOptions := source.HTTPOptions{
 				Client:       &http.Client{Timeout: 5 * time.Minute},
-				UserAgent:    "pokget-catalog/1.0",
+				UserAgent:    "rcard-catalog/1.0",
 				MaxBodyBytes: 512 << 20,
 				RequestDelay: time.Duration(cfg.Catalog.RequestDelayMS) * time.Millisecond,
 			}
@@ -118,7 +118,7 @@ func initServices(cfg *config.Config, database *sql.DB, fingerprintIndexDirty *a
 				catalogRepository,
 				processor,
 				worker.CatalogImageWorkerConfig{
-					Owner:         fmt.Sprintf("pokget:%d", os.Getpid()),
+					Owner:         fmt.Sprintf("rcard:%d", os.Getpid()),
 					BatchSize:     cfg.Catalog.ImageBatchSize,
 					Concurrency:   cfg.Catalog.ImageConcurrency,
 					PollInterval:  time.Duration(cfg.Catalog.ImagePollIntervalMS) * time.Millisecond,

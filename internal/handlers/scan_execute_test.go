@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"pokget/internal/claudedetect"
-	"pokget/internal/models"
-	"pokget/internal/service"
+	"rcard/internal/claudedetect"
+	"rcard/internal/models"
+	"rcard/internal/service"
 )
 
 // testCardPNG renders a small synthetic card image for scan tests.

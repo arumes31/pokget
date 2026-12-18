@@ -8,7 +8,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"pokget/internal/models"
+	"rcard/internal/models"
 	"regexp"
 	"strings"
 	"sync"
@@ -272,7 +272,7 @@ func TestVaultJavaScriptUsesCanonicalRoutesAndScopedSwipe(t *testing.T) {
 		"initSwipeToDelete(event.detail.target || document)",
 		"[data-portfolio-item]:not([data-swipe-ready])",
 		"method: 'POST'",
-		"pokget-view-change",
+		"rcard-view-change",
 	} {
 		if !strings.Contains(script, expected) {
 			t.Errorf("vault.js does not contain %q", expected)

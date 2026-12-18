@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 func TestTCGdexProviderEscapesPlusInSetID(t *testing.T) {
@@ -219,7 +219,7 @@ func TestProviderConditionalNotModified(t *testing.T) {
 }
 
 func testHTTP(server *httptest.Server) HTTPOptions {
-	return HTTPOptions{Client: server.Client(), UserAgent: "pokget-test/1.0", MaxBodyBytes: 4 << 20}
+	return HTTPOptions{Client: server.Client(), UserAgent: "rcard-test/1.0", MaxBodyBytes: 4 << 20}
 }
 
 func fetchRecords(t *testing.T, provider catalog.Provider) ([]catalog.CardRecord, catalog.FetchResult) {

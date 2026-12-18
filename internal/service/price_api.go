@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 // priceAPIUserAgent identifies the application to the public price APIs that
 // require a descriptive agent (Scryfall, TCGdex, YGOPRODeck).
-const priceAPIUserAgent = "pokget-price-sync/1.0 (+https://github.com/arumes31/pokget)"
+const priceAPIUserAgent = "rcard-price-sync/1.0 (+https://github.com/arumes31/rcard)"
 
 // ErrNoPrice reports that a provider answered but has no price for the card. It is
 // a verification, unlike a transport or provider error, which must be retried.

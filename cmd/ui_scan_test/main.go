@@ -22,8 +22,8 @@ import (
 
 const (
 	defaultBaseURL  = "http://localhost:18066"
-	defaultEmail    = "pokget-ui-smoke@example.invalid"
-	defaultPassword = "PokgetSmoke!2026"
+	defaultEmail    = "rcard-ui-smoke@example.invalid"
+	defaultPassword = "RcardSmoke!2026"
 	defaultTimeout  = 2 * time.Minute
 
 	loginEmailSelector       = `#login-email`
@@ -98,7 +98,7 @@ func parseFlags(args []string, output io.Writer) (config, error) {
 	cfg := config{}
 	flags := flag.NewFlagSet("ui_scan_test", flag.ContinueOnError)
 	flags.SetOutput(output)
-	flags.StringVar(&cfg.baseURL, "base-url", defaultBaseURL, "Pokget base URL")
+	flags.StringVar(&cfg.baseURL, "base-url", defaultBaseURL, "Rcard base URL")
 	flags.StringVar(&cfg.email, "email", defaultEmail, "test account email")
 	flags.StringVar(&cfg.password, "password", defaultPassword, "test account password")
 	flags.StringVar(&cfg.fixture, "fixture", "", "absolute or relative card image path")

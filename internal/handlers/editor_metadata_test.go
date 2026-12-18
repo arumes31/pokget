@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"pokget/internal/auth"
+	"rcard/internal/auth"
 
 	"github.com/DATA-DOG/go-sqlmock"
 )

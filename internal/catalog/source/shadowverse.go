@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	"github.com/PuerkitoBio/goquery"
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 // ShadowverseEvolveProvider imports cards for Shadowverse: Evolve (by Cygames & Bushiroad).

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"testing"
 
-	"pokget/internal/claudedetect"
-	"pokget/internal/models"
+	"rcard/internal/claudedetect"
+	"rcard/internal/models"
 )
 
 // setTotalBenchmarkCards builds a 20k-row scope where 200 sets each contain a

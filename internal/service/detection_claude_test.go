@@ -28,8 +28,8 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/claudedetect"
-	"pokget/internal/models"
+	"rcard/internal/claudedetect"
+	"rcard/internal/models"
 )
 
 type mockClaudeDetector struct {

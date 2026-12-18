@@ -9,7 +9,7 @@ import (
 
 	"github.com/PuerkitoBio/goquery"
 	"golang.org/x/net/html"
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type OnePieceOfficialProvider struct {

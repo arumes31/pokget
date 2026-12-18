@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"pokget/internal/auth"
+	"rcard/internal/auth"
 )
 
 type editorBinder struct {

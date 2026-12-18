@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 // DuelMastersProvider imports the classic Duel Masters TCG card catalog.

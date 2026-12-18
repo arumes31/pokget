@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_PREFIX = 'pokget-';
+const CACHE_PREFIX = 'rcard-';
 // The registration URL carries the build version, so a deploy installs a fresh
 // worker whose cache name differs and whose precache bypasses the HTTP/CDN
 // cache. Without this the cache-first strategy kept serving old assets.
@@ -70,7 +70,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetch(request).catch(async () => {
       const cache = await caches.open(CACHE_NAME);
       return cache.match(OFFLINE_URL)
-        || new Response('Pokget is offline.', {
+        || new Response('Rcard is offline.', {
           status: 503,
           headers: { 'Content-Type': 'text/plain; charset=utf-8' },
         });

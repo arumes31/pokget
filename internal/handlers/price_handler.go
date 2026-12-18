@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"strings"
 
-	"pokget/internal/auth"
-	"pokget/internal/models"
-	"pokget/internal/service"
+	"rcard/internal/auth"
+	"rcard/internal/models"
+	"rcard/internal/service"
 )
 
 // APICardPrice resolves the current market price for a card on demand. The

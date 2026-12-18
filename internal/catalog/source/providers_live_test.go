@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 const liveProbeRecordLimit = 5
@@ -22,11 +22,11 @@ var errLiveProbeComplete = errors.New("catalog source live probe complete")
 func TestDefaultProvidersLive(t *testing.T) {
 	providers := DefaultProviders(HTTPOptions{
 		Client:       &http.Client{Timeout: 2 * time.Minute},
-		UserAgent:    "pokget-catalog-live-test/1.0",
+		UserAgent:    "rcard-catalog-live-test/1.0",
 		MaxBodyBytes: 512 << 20,
 		RequestDelay: 20 * time.Millisecond,
 	}, "en", 1)
-	requestedSource := strings.TrimSpace(os.Getenv("POKGET_CATALOG_SOURCE"))
+	requestedSource := strings.TrimSpace(os.Getenv("RCARD_CATALOG_SOURCE"))
 	if requestedSource != "" {
 		providers = selectLiveProviders(t, providers, requestedSource)
 	}
@@ -65,6 +65,6 @@ func selectLiveProviders(t *testing.T, providers []catalog.Provider, requestedSo
 			return []catalog.Provider{provider}
 		}
 	}
-	t.Fatalf("POKGET_CATALOG_SOURCE %q is not a registered provider", requestedSource)
+	t.Fatalf("RCARD_CATALOG_SOURCE %q is not a registered provider", requestedSource)
 	return nil
 }

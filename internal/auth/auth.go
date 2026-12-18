@@ -124,7 +124,7 @@ func CheckPasswordHash(password, hash string) bool {
 // dummyPasswordHash is compared against when no account matches, so login
 // latency does not reveal whether an email is registered.
 var dummyPasswordHash = sync.OnceValue(func() string {
-	hash, err := bcrypt.GenerateFromPassword([]byte("pokget-dummy-password"), bcryptCost)
+	hash, err := bcrypt.GenerateFromPassword([]byte("rcard-dummy-password"), bcryptCost)
 	if err != nil {
 		panic("Failed to generate dummy password hash: " + err.Error())
 	}

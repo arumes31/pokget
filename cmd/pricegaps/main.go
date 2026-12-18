@@ -26,8 +26,8 @@ import (
 	"strings"
 	"time"
 
-	"pokget/internal/db"
-	"pokget/internal/service"
+	"rcard/internal/db"
+	"rcard/internal/service"
 )
 
 func main() {
@@ -294,7 +294,7 @@ func countGroups(ctx context.Context, category int) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	request.Header.Set("User-Agent", "pokget-pricegaps/1.0 (+https://github.com/arumes31/pokget)")
+	request.Header.Set("User-Agent", "rcard-pricegaps/1.0 (+https://github.com/arumes31/rcard)")
 	response, err := (&http.Client{Timeout: 60 * time.Second}).Do(request)
 	if err != nil {
 		return 0, err

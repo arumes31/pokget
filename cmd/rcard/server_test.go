@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/service"
+	"rcard/internal/service"
 
 	"github.com/DATA-DOG/go-sqlmock"
 )

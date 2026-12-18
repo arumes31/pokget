@@ -15,10 +15,10 @@ import (
 	"sync"
 	"time"
 
-	"pokget/internal/catalog"
-	"pokget/internal/catalog/source"
-	"pokget/internal/db"
-	"pokget/internal/worker"
+	"rcard/internal/catalog"
+	"rcard/internal/catalog/source"
+	"rcard/internal/db"
+	"rcard/internal/worker"
 )
 
 func main() {
@@ -264,7 +264,7 @@ func syncReport(provider catalog.Provider, completion catalog.Completion, syncEr
 func providersFor(gameName, language string, delay time.Duration, maxWeissPages int) ([]catalog.Provider, error) {
 	httpOptions := source.HTTPOptions{
 		Client:       &http.Client{Timeout: 5 * time.Minute},
-		UserAgent:    "pokget-catalog/1.0",
+		UserAgent:    "rcard-catalog/1.0",
 		MaxBodyBytes: 512 << 20,
 		RequestDelay: delay,
 	}

@@ -26,8 +26,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"pokget/internal/auth"
-	"pokget/internal/models"
+	"rcard/internal/auth"
+	"rcard/internal/models"
 
 	"github.com/gorilla/mux"
 	"github.com/shopspring/decimal"

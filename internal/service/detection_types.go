@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 var (

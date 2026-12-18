@@ -27,9 +27,9 @@ import (
 	"sync"
 	"time"
 
-	"pokget/internal/config"
-	"pokget/internal/service"
-	"pokget/internal/worker"
+	"rcard/internal/config"
+	"rcard/internal/service"
+	"rcard/internal/worker"
 )
 
 // newHTTPServer builds the HTTP server for the application.

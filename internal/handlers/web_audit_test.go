@@ -16,10 +16,10 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/lib/pq"
 
-	"pokget/internal/auth"
-	"pokget/internal/claudedetect"
-	"pokget/internal/models"
-	"pokget/internal/service"
+	"rcard/internal/auth"
+	"rcard/internal/claudedetect"
+	"rcard/internal/models"
+	"rcard/internal/service"
 )
 
 // captureString records the string argument a statement was executed with.

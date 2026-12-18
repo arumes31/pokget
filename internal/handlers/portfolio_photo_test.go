@@ -12,7 +12,7 @@ import (
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/gorilla/mux"
 
-	"pokget/internal/service"
+	"rcard/internal/service"
 )
 
 func jpegFixture(payload string) []byte {

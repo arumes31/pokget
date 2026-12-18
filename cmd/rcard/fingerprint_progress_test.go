@@ -28,7 +28,7 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type fingerprintProgressSourceStub struct {

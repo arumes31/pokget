@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"pokget/internal/service"
+	"rcard/internal/service"
 )
 
 func TestAPIScanRejectsNonMultipartBody(t *testing.T) {

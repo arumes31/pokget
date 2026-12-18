@@ -1,4 +1,4 @@
-module pokget
+module rcard
 
 go 1.27.5
 

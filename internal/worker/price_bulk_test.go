@@ -8,7 +8,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 
-	"pokget/internal/service"
+	"rcard/internal/service"
 )
 
 // The check-stamp statement writes five values per row, so the placeholder indices

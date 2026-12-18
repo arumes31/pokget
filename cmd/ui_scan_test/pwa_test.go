@@ -33,14 +33,14 @@ func TestServiceWorkerInstallUpdateAndOfflineNavigation(t *testing.T) {
 	if err := chromedp.Do(ctx,
 		chromedp.Navigate(server.URL),
 		poll(`navigator.serviceWorker.ready.then(() => Boolean(navigator.serviceWorker.controller))`, chromedp.WithPollingTimeout(20*time.Second)),
-		evaluate(`window.__pokgetCacheNames = []; caches.keys().then((names) => { window.__pokgetCacheNames = names; })`),
-		poll(`window.__pokgetCacheNames.length > 0`, chromedp.WithPollingTimeout(5*time.Second)),
-		evaluateInto(`window.__pokgetCacheNames`, &initialCaches),
+		evaluate(`window.__rcardCacheNames = []; caches.keys().then((names) => { window.__rcardCacheNames = names; })`),
+		poll(`window.__rcardCacheNames.length > 0`, chromedp.WithPollingTimeout(5*time.Second)),
+		evaluateInto(`window.__rcardCacheNames`, &initialCaches),
 	); err != nil {
 		t.Fatalf("install tracked service worker: %v", err)
 	}
-	if len(initialCaches) != 1 || !strings.HasPrefix(initialCaches[0], "pokget-shell-v") {
-		t.Fatalf("initial cache names = %v, want one versioned pokget shell cache", initialCaches)
+	if len(initialCaches) != 1 || !strings.HasPrefix(initialCaches[0], "rcard-shell-v") {
+		t.Fatalf("initial cache names = %v, want one versioned rcard shell cache", initialCaches)
 	}
 	initialCache := initialCaches[0]
 	updatedCache := strings.Replace(initialCache, "shell-v", "shell-test-v", 1)
