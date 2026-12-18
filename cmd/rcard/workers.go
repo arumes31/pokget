@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"pokget/internal/config"
-	"pokget/internal/models"
-	"pokget/internal/service"
-	"pokget/internal/worker"
+	"rcard/internal/config"
+	"rcard/internal/models"
+	"rcard/internal/service"
+	"rcard/internal/worker"
 )
 
 func newDataSyncWorker(

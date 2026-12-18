@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"pokget/internal/service"
+	"rcard/internal/service"
 
 	"github.com/lib/pq"
 )

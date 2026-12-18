@@ -56,7 +56,7 @@ func TestUncertainPrintingRequiresExplicitConfirmation(t *testing.T) {
 				t.Log(diagnostic)
 				t.Fatalf("review uncertain fixture: %v", err)
 			}
-			if dir := os.Getenv("POKGET_UI_SCREENSHOT_DIR"); dir != "" {
+			if dir := os.Getenv("RCARD_UI_SCREENSHOT_DIR"); dir != "" {
 				var shot []byte
 				if err := chromedp.Do(ctx, evaluate(`document.querySelector('.scan-result').scrollIntoView({block: 'start'})`), captureScreenshotInto(&shot)); err != nil {
 					t.Fatal(err)

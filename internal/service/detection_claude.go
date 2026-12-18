@@ -30,8 +30,8 @@ import (
 	"strings"
 	"time"
 
-	"pokget/internal/claudedetect"
-	"pokget/internal/models"
+	"rcard/internal/claudedetect"
+	"rcard/internal/models"
 )
 
 // claudeMinConfidentRead is the confidence floor below which the model's read is

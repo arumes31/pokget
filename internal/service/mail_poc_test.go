@@ -8,7 +8,7 @@ import (
 
 func TestMailHeaderInjectionPoC(t *testing.T) {
 	var captured []byte
-	m := &MailService{Host: "127.0.0.1", Port: "587", From: "pokget@example.com", BaseURL: "http://x"}
+	m := &MailService{Host: "127.0.0.1", Port: "587", From: "rcard@example.com", BaseURL: "http://x"}
 	m.sendMailFunc = func(addr string, a smtp.Auth, from string, to []string, msg []byte) error {
 		captured = msg
 		return nil

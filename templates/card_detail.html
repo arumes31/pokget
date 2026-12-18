@@ -2,7 +2,7 @@
     <div class="flex items-center gap-2">
         <button data-i18n-attrs="aria-label" type="button" hx-get="/dashboard" hx-target="#main-content" hx-push-url="/?view=home"
             aria-label="Back to collection" class="btn-ghost min-h-11 px-2.5 -ml-2"
-            hx-on::before-request="window.dispatchEvent(new CustomEvent('pokget-view-change', { detail: { view: 'home' } }))">
+            hx-on::before-request="window.dispatchEvent(new CustomEvent('rcard-view-change', { detail: { view: 'home' } }))">
             <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
         </button>
         <div class="min-w-0">

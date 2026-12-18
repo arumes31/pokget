@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type WoWTCGProvider struct {
@@ -184,7 +184,7 @@ func (p *WoWTCGProvider) Fetch(ctx context.Context, request catalog.FetchRequest
 	}
 	req.Header.Set("Accept", "*/*")
 	if strings.TrimSpace(p.HTTP.UserAgent) == "" {
-		req.Header.Set("User-Agent", "PokgetScanner/1.0")
+		req.Header.Set("User-Agent", "RcardScanner/1.0")
 	}
 
 	resp, err := p.HTTP.client().Do(req)

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"log/slog"
 
-	"pokget/internal/models"
-	"pokget/internal/service"
+	"rcard/internal/models"
+	"rcard/internal/service"
 )
 
 // errNoBackfillPrice reports that no configured provider knew the card.

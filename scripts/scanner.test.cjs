@@ -260,7 +260,7 @@ test('API-facing text and URLs are normalized safely', () => {
   assert.equal(scanner.friendlyHTTPError(422, 'No cards are available for the selected TCG'), 'No cards are available for the selected TCG');
   assert.equal(scanner.friendlyHTTPError(503, 'database stack'), 'The scanner is temporarily unavailable. Your image remains available for retry.');
   assert.equal(scanner.safeImageURL('javascript:alert(1)'), '');
-  assert.equal(scanner.safeImageURL('/cards/1.png', 'https://pokget.test/vault'), 'https://pokget.test/cards/1.png');
+  assert.equal(scanner.safeImageURL('/cards/1.png', 'https://rcard.test/vault'), 'https://rcard.test/cards/1.png');
 });
 
 test('result selection and full reset clear all transient state', () => {

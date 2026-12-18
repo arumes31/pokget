@@ -28,8 +28,8 @@ import (
 	"image/png"
 	"testing"
 
-	"pokget/internal/claudedetect"
-	"pokget/internal/models"
+	"rcard/internal/claudedetect"
+	"rcard/internal/models"
 )
 
 // multiImageClaudeDetector records the crops the pipeline hands to a detector

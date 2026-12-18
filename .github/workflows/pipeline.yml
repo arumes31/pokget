@@ -50,7 +50,7 @@ jobs:
           - name: handlers-catalog
             packages: ./internal/handlers ./internal/auth ./internal/middleware ./internal/catalog ./internal/catalog/source
           - name: core-cmd
-            packages: ./internal/db ./internal/worker ./internal/config ./internal/errors ./internal/models ./internal/claudedetect ./cmd/pokget
+            packages: ./internal/db ./internal/worker ./internal/config ./internal/errors ./internal/models ./internal/claudedetect ./cmd/rcard
     name: test (${{ matrix.name }})
     steps:
       - name: Checkout repository
@@ -86,7 +86,7 @@ jobs:
             packages: ./internal/auth ./internal/handlers ./internal/middleware
             args: ''
           - name: database-main
-            packages: ./internal/db ./cmd/pokget
+            packages: ./internal/db ./cmd/rcard
             args: ''
     name: race (${{ matrix.name }})
     steps:
@@ -125,7 +125,7 @@ jobs:
             echo "::error::Chrome or Chromium is not installed on the runner"
             exit 1
           fi
-          printf 'POKGET_CHROME_PATH=%s\n' "$chrome_path" >> "$GITHUB_ENV"
+          printf 'RCARD_CHROME_PATH=%s\n' "$chrome_path" >> "$GITHUB_ENV"
       - name: Run rendered mobile and service-worker tests
         run: go test -timeout=3m -count=1 -v ./cmd/ui_scan_test
 
@@ -224,19 +224,19 @@ jobs:
         with:
           context: .
           load: true
-          tags: pokget:verification
-          cache-from: type=gha,scope=pokget
-          cache-to: type=gha,mode=max,scope=pokget,ignore-error=true
+          tags: rcard:verification
+          cache-from: type=gha,scope=rcard
+          cache-to: type=gha,mode=max,scope=rcard,ignore-error=true
       - name: Scan production image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: pokget:verification
+          image-ref: rcard:verification
           format: table
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
       - name: Verify runtime, migrations, and backup restore
-        run: bash scripts/container-smoke.sh pokget:verification
+        run: bash scripts/container-smoke.sh rcard:verification
 
   docker:
     needs: [test, race, browser, lint, security, js-assets, container-smoke]
@@ -312,8 +312,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=pokget
-          cache-to: type=gha,mode=max,scope=pokget,ignore-error=true
+          cache-from: type=gha,scope=rcard
+          cache-to: type=gha,mode=max,scope=rcard,ignore-error=true
           sbom: true
           provenance: mode=max
 

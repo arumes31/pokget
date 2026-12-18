@@ -10,7 +10,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 func TestAddCardToPortfolioRejectsOversizedSyntheticFields(t *testing.T) {

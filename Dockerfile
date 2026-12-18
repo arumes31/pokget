@@ -27,7 +27,7 @@ RUN go mod download
 COPY . .
 
 # Build the application
-RUN go build -o main ./cmd/pokget && \
+RUN go build -o main ./cmd/rcard && \
 	go build -o catalog ./cmd/catalog
 
 # Final stage
@@ -48,21 +48,21 @@ RUN echo "apk refresh ${APK_REFRESH}" && apk add --no-cache \
     ttf-freefont \
     && apk upgrade --no-cache
 
-RUN addgroup -S -g 10001 pokget \
-    && adduser -S -D -H -u 10001 -G pokget pokget \
-    && mkdir -p /app/data/cache /app/data/catalog-images /app/data/card-photos /tmp/pokget \
-    && chown -R pokget:pokget /app /tmp/pokget
+RUN addgroup -S -g 10001 rcard \
+    && adduser -S -D -H -u 10001 -G rcard rcard \
+    && mkdir -p /app/data/cache /app/data/catalog-images /app/data/card-photos /tmp/rcard \
+    && chown -R rcard:rcard /app /tmp/rcard
 
-ENV HOME=/tmp/pokget
+ENV HOME=/tmp/rcard
 
 WORKDIR /app
 
 # Copy binary from builder
-COPY --chown=pokget:pokget --from=builder /app/main .
-COPY --chown=pokget:pokget --from=builder /app/catalog .
-COPY --chown=pokget:pokget --from=builder /app/templates ./templates
-COPY --chown=pokget:pokget --from=static-assets /app/dist/static ./static
-COPY --chown=pokget:pokget --from=builder /app/migrations ./migrations
+COPY --chown=rcard:rcard --from=builder /app/main .
+COPY --chown=rcard:rcard --from=builder /app/catalog .
+COPY --chown=rcard:rcard --from=builder /app/templates ./templates
+COPY --chown=rcard:rcard --from=static-assets /app/dist/static ./static
+COPY --chown=rcard:rcard --from=builder /app/migrations ./migrations
 
 # Expose port
 EXPOSE 18066
@@ -70,7 +70,7 @@ EXPOSE 18066
 HEALTHCHECK --interval=30s --timeout=15s --start-period=90s --retries=3 \
   CMD ["sh", "-c", "wget -q --spider http://127.0.0.1:${APP_PORT:-18066}/health/ready"]
 
-USER pokget
+USER rcard
 
 # Run the binary
 CMD ["./main"]

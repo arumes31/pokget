@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type TCGdexProvider struct {

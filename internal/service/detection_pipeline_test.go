@@ -29,8 +29,8 @@ import (
 	"image/png"
 	"testing"
 
-	"pokget/internal/claudedetect"
-	"pokget/internal/models"
+	"rcard/internal/claudedetect"
+	"rcard/internal/models"
 )
 
 func pipelineCardPNG(t *testing.T) []byte {

@@ -23,7 +23,7 @@ package db
 import (
 	"database/sql"
 	"log/slog"
-	"pokget/internal/models"
+	"rcard/internal/models"
 
 	"github.com/shopspring/decimal"
 )

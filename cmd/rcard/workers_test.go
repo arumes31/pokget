@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"pokget/internal/config"
-	"pokget/internal/worker"
+	"rcard/internal/config"
+	"rcard/internal/worker"
 
 	"github.com/DATA-DOG/go-sqlmock"
 )

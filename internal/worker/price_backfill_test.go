@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
-	"pokget/internal/models"
-	"pokget/internal/service"
+	"rcard/internal/models"
+	"rcard/internal/service"
 )
 
 type stubPriceClient struct {

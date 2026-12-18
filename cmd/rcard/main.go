@@ -38,11 +38,11 @@ import (
 	"syscall"
 	"time"
 
-	"pokget/internal/auth"
-	"pokget/internal/config"
-	"pokget/internal/db"
-	"pokget/internal/middleware"
-	"pokget/internal/service"
+	"rcard/internal/auth"
+	"rcard/internal/config"
+	"rcard/internal/db"
+	"rcard/internal/middleware"
+	"rcard/internal/service"
 
 	"github.com/gorilla/csrf"
 	"github.com/gorilla/mux"

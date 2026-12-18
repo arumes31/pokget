@@ -23,8 +23,8 @@ package handlers
 import (
 	"log/slog"
 	"net/http"
-	"pokget/internal/auth"
-	"pokget/internal/models"
+	"rcard/internal/auth"
+	"rcard/internal/models"
 
 	"github.com/shopspring/decimal"
 )

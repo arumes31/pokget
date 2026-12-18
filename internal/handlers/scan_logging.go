@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"time"
 
-	"pokget/internal/service"
+	"rcard/internal/service"
 )
 
 var scanIDPattern = regexp.MustCompile(`^[a-zA-Z0-9-]{16,64}$`)

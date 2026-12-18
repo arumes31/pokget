@@ -3,7 +3,7 @@ package source
 import (
 	"testing"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 func TestTCGCSVVariantDerivesFinish(t *testing.T) {

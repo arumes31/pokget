@@ -33,7 +33,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 
 	"github.com/chromedp/chromedp"
 	"github.com/gocolly/colly/v2"

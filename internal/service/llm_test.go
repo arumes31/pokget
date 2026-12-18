@@ -79,8 +79,8 @@ func TestNewLLMServiceWithConfigNormalizesHostAndOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if zeroService.BaseURL != "http://pokget_ollama:11434" {
-		t.Fatalf("expected 0.0.0.0 to normalize to pokget_ollama:11434, got %q", zeroService.BaseURL)
+	if zeroService.BaseURL != "http://rcard_ollama:11434" {
+		t.Fatalf("expected 0.0.0.0 to normalize to rcard_ollama:11434, got %q", zeroService.BaseURL)
 	}
 }
 

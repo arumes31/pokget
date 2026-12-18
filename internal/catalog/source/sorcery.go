@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type SorceryProvider struct {

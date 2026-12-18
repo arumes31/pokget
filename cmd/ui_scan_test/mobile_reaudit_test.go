@@ -149,7 +149,7 @@ func TestMobileEnlargedLandscapePreviewControlsStayInsidePane(t *testing.T) {
 			t.Errorf("preview button text overlaps informational overlays: %+v", button)
 		}
 	}
-	if directory := os.Getenv("POKGET_MOBILE_SCREENSHOT_DIR"); directory != "" {
+	if directory := os.Getenv("RCARD_MOBILE_SCREENSHOT_DIR"); directory != "" {
 		var screenshot []byte
 		if err := chromedp.Do(ctx, captureScreenshotInto(&screenshot)); err != nil {
 			t.Fatal(err)

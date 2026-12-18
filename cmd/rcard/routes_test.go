@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"pokget/internal/handlers"
+	"rcard/internal/handlers"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/gorilla/mux"

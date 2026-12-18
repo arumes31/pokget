@@ -3,8 +3,8 @@ package worker
 import (
 	"context"
 	"errors"
-	"pokget/internal/models"
-	"pokget/internal/service"
+	"rcard/internal/models"
+	"rcard/internal/service"
 	"testing"
 	"time"
 

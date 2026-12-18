@@ -27,7 +27,7 @@ import (
 	"sort"
 	"time"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 // DetectionPipeline runs server-side card recognition through the configured

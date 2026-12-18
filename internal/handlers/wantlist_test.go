@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"pokget/internal/auth"
+	"rcard/internal/auth"
 	"strings"
 	"testing"
 

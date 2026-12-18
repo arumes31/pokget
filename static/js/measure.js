@@ -1,7 +1,7 @@
 (function registerMeasure(root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
-  root.PokgetMeasure = api;
+  root.RcardMeasure = api;
   root.document?.addEventListener('alpine:init', () => root.Alpine.data('cardMeasure', api.createMeasure));
 })(typeof globalThis !== 'undefined' ? globalThis : window, () => {
   'use strict';
@@ -843,12 +843,12 @@
           sides: clone(this.sides)
         } ];
         download(new Blob([ JSON.stringify({
-          app: 'Pokget Measure',
+          app: 'Rcard Measure',
           version: 1,
           records: records
         }, null, 2) ], {
           type: 'application/json'
-        }), history ? 'pokget-measure-history.json' : 'pokget-measurement.json');
+        }), history ? 'rcard-measure-history.json' : 'rcard-measurement.json');
       },
       async exportPNG() {
         if (!this.ready || this.busy) return;
@@ -862,7 +862,7 @@
           ctx.fillRect(0, 0, 1e3, 1200);
           ctx.fillStyle = '#ffffff';
           ctx.font = 'bold 30px system-ui';
-          ctx.fillText((this.title || 'Pokget · Centering').slice(0, 50), 40, 55);
+          ctx.fillText((this.title || 'Rcard · Centering').slice(0, 50), 40, 55);
           ctx.font = '20px system-ui';
           ctx.fillText(this.side === 'front' ? 'Front measurement' : 'Back measurement', 40, 90);
           const scale = Math.min(920 / img.width, 740 / img.height), w = img.width * scale, h = img.height * scale, x = (1e3 - w) / 2, y = 120 + (740 - h) / 2;
@@ -889,10 +889,10 @@
           ctx.fillStyle = '#c6c3cf';
           ctx.font = '17px system-ui';
           ctx.fillText('Centering estimate only. Corners, edges and surface are not assessed.', 40, 1135);
-          ctx.fillText('Based on manually confirmed guides · pokget', 40, 1165);
+          ctx.fillText('Based on manually confirmed guides · rcard', 40, 1165);
           const blob = await new Promise(resolve => out.toBlob(resolve, 'image/png'));
           if (!blob) throw new Error;
-          download(blob, `pokget-centering-${this.side}.png`);
+          download(blob, `rcard-centering-${this.side}.png`);
           this.notice = 'Result image exported.';
         } catch {
           this.error = 'Could not export the result image.';

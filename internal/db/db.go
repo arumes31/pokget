@@ -112,7 +112,7 @@ func Connect() (*sql.DB, error) {
 	query := connectionURL.Query()
 	query.Set("sslmode", sslmode)
 	query.Set("connect_timeout", "5")
-	query.Set("application_name", "pokget")
+	query.Set("application_name", "rcard")
 	connectionURL.RawQuery = query.Encode()
 
 	db, err := sqlOpen("postgres", connectionURL.String())

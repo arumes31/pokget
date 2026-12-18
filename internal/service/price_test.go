@@ -29,7 +29,7 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 func TestPriceGameMappings(t *testing.T) {

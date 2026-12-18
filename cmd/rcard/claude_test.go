@@ -23,8 +23,8 @@ package main
 import (
 	"testing"
 
-	"pokget/internal/config"
-	"pokget/internal/service"
+	"rcard/internal/config"
+	"rcard/internal/service"
 )
 
 func TestConfigureClaudeDetector(t *testing.T) {

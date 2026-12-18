@@ -40,9 +40,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"pokget/internal/auth"
-	"pokget/internal/models"
-	"pokget/internal/service"
+	"rcard/internal/auth"
+	"rcard/internal/models"
+	"rcard/internal/service"
 
 	"github.com/gorilla/csrf"
 	"github.com/gorilla/mux"
@@ -549,7 +549,7 @@ func (h *Handler) ExportPortfolioCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 
-	filename := fmt.Sprintf("pokget-vault-%s.csv", time.Now().UTC().Format("2006-01-02"))
+	filename := fmt.Sprintf("rcard-vault-%s.csv", time.Now().UTC().Format("2006-01-02"))
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")

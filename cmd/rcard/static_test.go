@@ -14,7 +14,7 @@ import (
 
 func TestManifestHandlerVersionsIconURLs(t *testing.T) {
 	manifest := `{
-  "name": "Pokget",
+  "name": "Rcard",
   "icons": [{"src": "/static/img/icon-192.png", "sizes": "192x192"}],
   "shortcuts": [{"name": "Scan", "url": "/?view=scan", "icons": [{"src": "/static/img/icon-192.png", "sizes": "192x192"}]}]
 }`

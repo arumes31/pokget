@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 // GodzillaProvider imports cards for the Godzilla Card Game (by Toho & Bushiroad).

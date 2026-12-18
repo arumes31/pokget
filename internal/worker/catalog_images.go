@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type CatalogImageProcessor interface {

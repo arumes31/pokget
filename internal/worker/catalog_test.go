@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type catalogWorkerProvider struct {

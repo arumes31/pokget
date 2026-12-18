@@ -11,8 +11,8 @@ import (
 	"image/png"
 	"testing"
 
-	"pokget/internal/claudedetect"
-	"pokget/internal/models"
+	"rcard/internal/claudedetect"
+	"rcard/internal/models"
 )
 
 // uprightTestCard draws an asymmetric portrait card: a red title band, a blue

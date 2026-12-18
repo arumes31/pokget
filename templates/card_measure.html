@@ -1,7 +1,7 @@
 {{define "card_measure.html"}}
 <section x-data="cardMeasure" class="measure-shell" data-testid="measure-tool" :aria-busy="busy">
     <header class="measure-header">
-        <div><p data-i18n class="measure-kicker">Pokget inspection desk</p><h2 data-i18n>Card centering</h2><p data-i18n>Place the edges. Check the balance.</p></div>
+        <div><p data-i18n class="measure-kicker">Rcard inspection desk</p><h2 data-i18n>Card centering</h2><p data-i18n>Place the edges. Check the balance.</p></div>
         <nav data-i18n-attrs="aria-label" class="measure-tabs" aria-label="Measure sections">
             <button data-i18n type="button" @click="tab = 'measure'" :aria-pressed="tab === 'measure'">Measure</button>
             <button data-i18n type="button" @click="tab = 'saved'; refreshSaved()" :aria-pressed="tab === 'saved'">Saved <span x-text="saved.length"></span></button>
@@ -129,7 +129,7 @@
                 <label data-i18n for="measure-name">Card name</label><input data-i18n-attrs="placeholder" id="measure-name" x-model="title" @input="markChanged()" maxlength="100" placeholder="e.g. Charizard · Base Set">
                 <label data-i18n for="measure-tags">Tags</label><input data-i18n-attrs="placeholder" id="measure-tags" x-model="tags" @input="markChanged()" maxlength="200" placeholder="grade, trade, keep">
                 <div class="measure-actions"><button data-i18n type="button" class="measure-primary" @click="save()" :disabled="busy || (!sides.front.image &amp;&amp; !sides.back.image)" x-text="recordID ? 'Update saved card' : 'Save card'"></button><button data-i18n type="button" @click="exportPNG()" :disabled="!ready || busy">Export image</button><button data-i18n type="button" @click="exportJSON()" :disabled="!current.image || busy">Export data</button></div>
-                <p data-i18n>Saved on this browser and device. Save changes before leaving. Photos are not sent to Pokget.</p>
+                <p data-i18n>Saved on this browser and device. Save changes before leaving. Photos are not sent to Rcard.</p>
                 <button data-i18n type="button" @click="newCard()" :disabled="busy">New card</button>
             </section>
         </aside>

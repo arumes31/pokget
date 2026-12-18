@@ -19,7 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 export const REQUEST_BODY = '@coderabbitai review';
-export const REQUEST_MARKER_PREFIX = '<!-- pokget-coderabbit-request:';
+export const REQUEST_MARKER_PREFIX = '<!-- rcard-coderabbit-request:';
 
 const QUOTA_MARKERS = [
   'rate limit',

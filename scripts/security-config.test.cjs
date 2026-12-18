@@ -26,7 +26,7 @@ test('the published image ships minified and validated JavaScript', () => {
   // The Dockerfile builds the assets itself; a host-side dist/ never reaches the image.
   const dockerfile = read('Dockerfile');
   assert.match(dockerfile, /RUN npm run build:static && npm run check:static/);
-  assert.match(dockerfile, /COPY --chown=pokget:pokget --from=static-assets \/app\/dist\/static \.\/static/);
+  assert.match(dockerfile, /COPY --chown=rcard:rcard --from=static-assets \/app\/dist\/static \.\/static/);
   assert.match(read('.dockerignore'), /^dist\r?$/m);
   const workflow = read('.github/workflows/pipeline.yml');
   const dockerJob = workflow.slice(workflow.indexOf('\n  docker:'));

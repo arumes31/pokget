@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 const defaultMaxJSONBytes int64 = 512 << 20

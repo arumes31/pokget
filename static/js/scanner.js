@@ -1,11 +1,11 @@
-(function registerPokgetScanner(root, factory) {
+(function registerRcardScanner(root, factory) {
   const api = factory();
 
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
   }
 
-  root.PokgetScanner = api;
+  root.RcardScanner = api;
 
   if (root.document) {
     root.document.addEventListener('alpine:init', () => {
@@ -309,7 +309,7 @@
   function safeImageURL(value, baseURL) {
     if (!value) return '';
     try {
-      const base = baseURL || (typeof location !== 'undefined' ? location.href : 'https://pokget.invalid/');
+      const base = baseURL || (typeof location !== 'undefined' ? location.href : 'https://rcard.invalid/');
       const parsed = new URL(String(value), base);
       if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
       return parsed.href;
@@ -1076,7 +1076,7 @@
           }
         } catch (error) {
           if (requestID === this.requestID) {
-            this.handleScanError(error, controller.pokgetReason || '');
+            this.handleScanError(error, controller.rcardReason || '');
           }
         } finally {
           if (requestID === this.requestID) {
@@ -1121,7 +1121,7 @@
         const controller = this.abortController;
         this.abortController = null;
         if (controller) {
-          controller.pokgetReason = reason;
+          controller.rcardReason = reason;
           controller.abort();
         }
         if (!this.scanning) return;

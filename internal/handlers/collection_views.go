@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 
 	"github.com/shopspring/decimal"
 )
