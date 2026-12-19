@@ -1,4 +1,3 @@
-# Static asset stage
 FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS static-assets
 
 WORKDIR /app
@@ -11,24 +10,25 @@ COPY static ./static
 COPY templates ./templates
 RUN npm run build:static && npm run check:static
 
-# Go build stage
-FROM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS builder
+# Rust build stage: static musl binaries.
+FROM rust:1-alpine AS builder
 
-# Pure-Go build: no CGO, no native OCR libraries.
-ENV CGO_ENABLED=0
+RUN apk add --no-cache musl-dev
+
+WORKDIR /app/rust
+COPY rust/Cargo.toml rust/Cargo.lock ./
+# Cache dependencies separately from the sources.
+RUN mkdir src && echo 'fn main() {}' > src/main.rs && cargo fetch --locked && rm -rf src
+
+COPY rust ./
+RUN cargo build --release --locked && \
+	cp target/release/rcard /app/main && \
+	cp target/release/catalog /app/catalog && \
+	cp target/release/pricegaps /app/pricegaps
 
 WORKDIR /app
-
-# Copy go mod and sum files
-COPY go.mod go.sum ./
-RUN go mod download
-
-# Copy source code and templates/static assets
-COPY . .
-
-# Build the application
-RUN go build -o main ./cmd/rcard && \
-	go build -o catalog ./cmd/catalog
+COPY templates ./templates
+COPY migrations ./migrations
 
 # Final stage
 FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
@@ -60,6 +60,7 @@ WORKDIR /app
 # Copy binary from builder
 COPY --chown=rcard:rcard --from=builder /app/main .
 COPY --chown=rcard:rcard --from=builder /app/catalog .
+COPY --chown=rcard:rcard --from=builder /app/pricegaps .
 COPY --chown=rcard:rcard --from=builder /app/templates ./templates
 COPY --chown=rcard:rcard --from=static-assets /app/dist/static ./static
 COPY --chown=rcard:rcard --from=builder /app/migrations ./migrations

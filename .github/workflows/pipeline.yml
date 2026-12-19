@@ -257,7 +257,7 @@ jobs:
         run: bash scripts/container-smoke.sh rcard:verification
 
   docker:
-    needs: [test, race, browser, lint, security, js-assets, container-smoke]
+    needs: [test, race, browser, lint, security, js-assets, rust, container-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' }}
