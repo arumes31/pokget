@@ -12,6 +12,7 @@ mod web;
 mod db;
 mod routes;
 mod scope;
+mod scan;
 mod session;
 mod migrate;
 mod server;
@@ -65,6 +66,7 @@ async fn main() {
     // repository/worker and image worker; failures there log "Initialization failed" and exit 1.
 
     let templates = gotmpl::Templates::load_dir("templates").unwrap_or_else(|e| fatal("Failed to parse templates", &e.to_string()));
+    scan::init(true);
     // INTEGRATOR: LLM service, detection pipeline and configureClaudeDetector
     // ("Failed to configure Claude detector", exit 1) go here.
     let state = std::sync::Arc::new(app::Inner::new(cfg.clone(), Some(db.clone()), templates, build_version("static"), "static".into()));

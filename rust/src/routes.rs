@@ -69,8 +69,10 @@ pub fn router(app: App) -> Router {
 
     // Scan and price APIs: 401 instead of a redirect, scan limits, then CSRF.
     let scan = Router::new()
-        .route("/api/scan", post(np()))
+        .route("/api/scan", post(h::scan::api_scan))
         .route_layer(csrf_layer())
+        .route_layer(from_fn(h::scan::max_bytes))
+        .route_layer(from_fn(h::scan::concurrent_limit))
         .route_layer(with(app.clone(), a::scan_rate_limit))
         .route_layer(with(app.clone(), a::require_api_user));
     let price = Router::new().route("/api/cards/price", get(np())).route_layer(csrf_layer()).route_layer(with(app.clone(), a::require_api_user));

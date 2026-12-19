@@ -24,6 +24,7 @@ pub mod wantlist;
 pub mod portfolio;
 pub mod synthetic_card;
 pub mod validation;
+pub mod scan;
 
 /// Go's rank table (service.Ranks).
 pub const RANKS: &[(&str, i64)] = &[
