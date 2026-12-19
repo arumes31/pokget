@@ -208,4 +208,40 @@ mod tests {
         assert_eq!(unmask(&issued).unwrap(), real);
         assert_eq!(unmask(&STANDARD.decode(mask(&real)).unwrap()).unwrap(), real);
     }
+
+    async fn post(c: &Csrf, headers: &[(&str, &str)]) -> (u16, String) {
+        use tower::ServiceExt;
+        let app = axum::Router::new()
+            .route("/x", axum::routing::post(|| async { "ok" }))
+            .layer(axum::middleware::from_fn_with_state(c.clone(), protect));
+        let mut req = axum::http::Request::post("/x").header("host", "rcard.example");
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        let res = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+        let status = res.status().as_u16();
+        let body = axum::body::to_bytes(res.into_body(), 1 << 16).await.unwrap();
+        (status, String::from_utf8_lossy(&body).trim_end().to_string())
+    }
+
+    /// gorilla/csrf v1.7.3 ServeHTTP under csrf.Secure(true), the production setting.
+    #[tokio::test]
+    async fn secure_mode_origin_and_referer_rules() {
+        let c = Csrf::new("k", true, 1 << 20);
+        let cases: &[(&[(&str, &str)], &str)] = &[
+            (&[], "Forbidden - referer not supplied"),
+            (&[("referer", "http://rcard.example/")], "Forbidden - referer invalid"),
+            (&[("referer", "https://evil.example/")], "Forbidden - referer invalid"),
+            (&[("referer", "https://rcard.example/")], "Forbidden - CSRF token not found in request"),
+            (&[("referer", "/relative")], "Forbidden - CSRF token not found in request"),
+            (&[("origin", "http://rcard.example")], "Forbidden - origin invalid"),
+            (&[("origin", "https://rcard.example")], "Forbidden - CSRF token not found in request"),
+            (&[("origin", "https://evil.example")], "cross-origin request detected, and/or browser is out of date: Sec-Fetch-Site is missing, and Origin does not match Host"),
+            (&[("sec-fetch-site", "cross-site")], "cross-origin request detected from Sec-Fetch-Site header"),
+            (&[("referer", "https://rcard.example/"), ("x-csrf-token", "bm9wZQ==")], "Forbidden - CSRF token invalid"),
+        ];
+        for (headers, want) in cases {
+            assert_eq!(post(&c, headers).await, (403, want.to_string()), "{headers:?}");
+        }
+    }
 }

@@ -86,11 +86,11 @@ pub fn go_float(f: f64) -> String {
     if f.is_infinite() {
         return if f > 0.0 { "+Inf".into() } else { "-Inf".into() };
     }
-    let a = f.abs();
-    if a != 0.0 && !(1e-4..1e21).contains(&a) {
-        let s = format!("{f:e}");
-        let (m, e) = s.split_once('e').unwrap();
-        let e: i32 = e.parse().unwrap();
+    // strconv 'g' with shortest digits decides the exponent form with precision 6.
+    let s = format!("{f:e}");
+    let (m, e) = s.split_once('e').unwrap();
+    let e: i32 = e.parse().unwrap();
+    if f != 0.0 && !(-4..6).contains(&e) {
         return format!("{m}e{}{:02}", if e < 0 { '-' } else { '+' }, e.abs());
     }
     format!("{f}")
@@ -283,7 +283,72 @@ enum Ctx {
     Attr,
     Url(UrlPart),
     Css,
+    /// Bare JS value inside <script>.
     Js,
+    /// Inside a JS string literal.
+    JsStr,
+    /// JS value inside an event-handler attribute (HTML-escaped afterwards).
+    AttrJs,
+    /// Inside a comment: Go drops the output.
+    Drop,
+}
+
+/// Sub-state of raw text: JS strings and comments, CSS comments.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Sub {
+    Code,
+    Str(u8),
+    Line,
+    Block,
+}
+
+/// html/template jsStrEscaper.
+fn js_str(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '\0' => out.push_str("\\u0000"),
+            '\t' => out.push_str("\\t"),
+            '\n' => out.push_str("\\n"),
+            '\x0b' => out.push_str("\\u000b"),
+            '\x0c' => out.push_str("\\f"),
+            '\r' => out.push_str("\\r"),
+            '"' => out.push_str("\\u0022"),
+            '&' => out.push_str("\\u0026"),
+            '\'' => out.push_str("\\u0027"),
+            '+' => out.push_str("\\u002b"),
+            '/' => out.push_str("\\/"),
+            '<' => out.push_str("\\u003c"),
+            '>' => out.push_str("\\u003e"),
+            '\\' => out.push_str("\\\\"),
+            '`' => out.push_str("\\u0060"),
+            '\u{2028}' => out.push_str("\\u2028"),
+            '\u{2029}' => out.push_str("\\u2029"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// html/template jsValEscaper: JSON, padded with spaces when it would merge with identifiers.
+fn js_val(v: &V) -> String {
+    let j = match v {
+        V::Null => "null".to_string(),
+        V::Bool(b) => b.to_string(),
+        V::Int(i) => i.to_string(),
+        V::Float(f) => serde_json::to_string(f).unwrap_or_else(|_| "null".into()),
+        V::Dec(d) => format!("\"{}\"", dec_string(d)),
+        _ => serde_json::to_string(&sprint(v))
+            .unwrap_or_default()
+            .replace('<', "\\u003c")
+            .replace('>', "\\u003e")
+            .replace('&', "\\u0026")
+            .replace('\u{2028}', "\\u2028")
+            .replace('\u{2029}', "\\u2029"),
+    };
+    let ident = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    let (first, last) = (j.chars().next().unwrap_or(' '), j.chars().last().unwrap_or(' '));
+    if ident(first) || ident(last) { format!(" {j} ") } else { j }
 }
 
 fn escape(ctx: Ctx, v: &V) -> String {
@@ -301,7 +366,10 @@ fn escape(ctx: Ctx, v: &V) -> String {
         Ctx::Url(UrlPart::PreQuery) => html_escape(&process_url(&s, true)),
         Ctx::Url(UrlPart::Query) => html_escape(&process_url(&s, false)),
         Ctx::Css => html_escape(&css_value_filter(&s)),
-        Ctx::Js => serde_json::to_string(&s).unwrap_or_default(),
+        Ctx::Js => js_val(v),
+        Ctx::AttrJs => html_escape(&js_val(v)),
+        Ctx::JsStr => js_str(&s),
+        Ctx::Drop => String::new(),
     }
 }
 
@@ -319,7 +387,7 @@ fn attr_ctx(name: &str) -> Ctx {
     match name.as_str() {
         "action" | "archive" | "background" | "cite" | "classid" | "codebase" | "data" | "formaction" | "href" | "icon" | "longdesc" | "manifest" | "poster" | "profile" | "src" | "usemap" | "xmlns" => Ctx::Url(UrlPart::None),
         "style" => Ctx::Css,
-        n if n.starts_with("on") => Ctx::Js,
+        n if n.starts_with("on") => Ctx::AttrJs,
         n if n.contains("src") || n.contains("uri") || n.contains("url") => Ctx::Url(UrlPart::None),
         _ => Ctx::Attr,
     }
@@ -330,7 +398,7 @@ fn attr_ctx(name: &str) -> Ctx {
 enum Html {
     Text,
     /// Raw text element body (script/style/textarea/title) and its closing tag name.
-    Raw(&'static str, Ctx),
+    Raw(&'static str, Ctx, Sub),
     Comment,
     TagName(String),
     InTag(String),
@@ -344,7 +412,9 @@ impl Html {
     fn ctx(&self) -> Ctx {
         match self {
             Html::Value { ctx, .. } => *ctx,
-            Html::Raw(_, c) => *c,
+            Html::Raw(_, _, Sub::Line | Sub::Block) | Html::Comment => Ctx::Drop,
+            Html::Raw(_, Ctx::Js, Sub::Str(_)) => Ctx::JsStr,
+            Html::Raw(_, c, _) => *c,
             Html::BeforeValue(_, a) => attr_ctx(a),
             _ => Ctx::Text,
         }
@@ -358,37 +428,81 @@ impl Html {
         }
     }
 
-    fn feed(self, text: &str) -> Html {
+    /// Advances over static text and returns the text Go's escaper writes for it:
+    /// HTML, JS and CSS comments are dropped and a '<' that starts no tag becomes "&lt;".
+    fn feed(self, text: &str) -> (Html, String) {
         let mut s = self;
         let b = text.as_bytes();
+        let mut out: Vec<u8> = Vec::with_capacity(b.len());
         let mut i = 0;
         while i < b.len() {
             let c = b[i];
+            let mut emit = true;
             s = match s {
                 Html::Text => {
                     if b[i..].starts_with(b"<!--") {
-                        i += 3;
-                        Html::Comment
-                    } else if c == b'<' && i + 1 < b.len() && (b[i + 1].is_ascii_alphabetic() || b[i + 1] == b'/') {
+                        i += 4;
+                        s = Html::Comment;
+                        continue;
+                    } else if c == b'<' && i + 1 < b.len() && (b[i + 1].is_ascii_alphabetic() || b[i + 1] == b'/' || b[i + 1] == b'!') {
                         Html::TagName(String::new())
                     } else {
+                        if c == b'<' {
+                            out.extend_from_slice(b"&lt;");
+                            emit = false;
+                        }
                         Html::Text
                     }
                 }
                 Html::Comment => {
                     if b[i..].starts_with(b"-->") {
-                        i += 2;
-                        Html::Text
-                    } else {
-                        Html::Comment
+                        i += 3;
+                        s = Html::Text;
+                        continue;
                     }
+                    emit = false;
+                    Html::Comment
                 }
-                Html::Raw(close, ctx) => {
+                Html::Raw(close, ctx, sub) => {
                     let r = &b[i..];
-                    if r.len() >= close.len() + 2 && r[0] == b'<' && r[1] == b'/' && r[2..2 + close.len()].eq_ignore_ascii_case(close.as_bytes()) {
-                        Html::TagName(String::new())
-                    } else {
-                        Html::Raw(close, ctx)
+                    let code_like = ctx == Ctx::Js || ctx == Ctx::Css;
+                    match sub {
+                        Sub::Code if r.len() >= close.len() + 2 && r[0] == b'<' && r[1] == b'/' && r[2..2 + close.len()].eq_ignore_ascii_case(close.as_bytes()) => Html::TagName(String::new()),
+                        Sub::Code if code_like && r.starts_with(b"/*") => {
+                            out.push(b' ');
+                            i += 2;
+                            s = Html::Raw(close, ctx, Sub::Block);
+                            continue;
+                        }
+                        Sub::Code if ctx == Ctx::Js && r.starts_with(b"//") => {
+                            i += 2;
+                            s = Html::Raw(close, ctx, Sub::Line);
+                            continue;
+                        }
+                        Sub::Code if ctx == Ctx::Js && (c == b'\'' || c == b'"' || c == b'`') => Html::Raw(close, ctx, Sub::Str(c)),
+                        Sub::Str(q) if c == b'\\' && i + 1 < b.len() => {
+                            out.push(c);
+                            out.push(b[i + 1]);
+                            i += 2;
+                            s = Html::Raw(close, ctx, Sub::Str(q));
+                            continue;
+                        }
+                        Sub::Str(q) if c == q => Html::Raw(close, ctx, Sub::Code),
+                        Sub::Line if c == b'\n' => Html::Raw(close, ctx, Sub::Code),
+                        Sub::Line => {
+                            emit = false;
+                            Html::Raw(close, ctx, Sub::Line)
+                        }
+                        Sub::Block if r.starts_with(b"*/") => {
+                            i += 2;
+                            s = Html::Raw(close, ctx, Sub::Code);
+                            continue;
+                        }
+                        Sub::Block => {
+                            emit = false;
+                            Html::Raw(close, ctx, Sub::Block)
+                        }
+                        sub => Html::Raw(close, ctx, sub),
                     }
                 }
                 Html::TagName(mut n) => {
@@ -444,9 +558,12 @@ impl Html {
                 }
                 v @ Html::Value { .. } => continue_value(v, c),
             };
+            if emit {
+                out.push(c);
+            }
             i += 1;
         }
-        s
+        (s, String::from_utf8(out).unwrap_or_default())
     }
 }
 
@@ -468,10 +585,10 @@ fn continue_value(v: Html, c: u8) -> Html {
 
 fn end_tag(tag: &str) -> Html {
     match tag.to_ascii_lowercase().as_str() {
-        "script" => Html::Raw("script", Ctx::Js),
-        "style" => Html::Raw("style", Ctx::Css),
-        "textarea" => Html::Raw("textarea", Ctx::Text),
-        "title" => Html::Raw("title", Ctx::Text),
+        "script" => Html::Raw("script", Ctx::Js, Sub::Code),
+        "style" => Html::Raw("style", Ctx::Css, Sub::Code),
+        "textarea" => Html::Raw("textarea", Ctx::Text, Sub::Code),
+        "title" => Html::Raw("title", Ctx::Text, Sub::Code),
         _ => Html::Text,
     }
 }
@@ -734,8 +851,11 @@ impl Parser {
             let action = match &self.toks[i] {
                 Tok::Text(t) => {
                     let t = t.clone();
-                    self.state = self.take_state().feed(&t);
-                    out.push(Node::Text(t));
+                    let (state, t) = self.take_state().feed(&t);
+                    self.state = state;
+                    if !t.is_empty() {
+                        out.push(Node::Text(t));
+                    }
                     continue;
                 }
                 Tok::Action(a) => a.clone(),

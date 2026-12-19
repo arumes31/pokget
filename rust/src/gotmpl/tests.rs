@@ -30,3 +30,31 @@ fn parses_every_app_template() {
     let t = Templates::load_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../templates")).unwrap();
     assert!(t.defs.len() > 20);
 }
+
+fn from_json(v: &serde_json::Value) -> V {
+    match v {
+        serde_json::Value::Null => V::Null,
+        serde_json::Value::Bool(b) => V::Bool(*b),
+        serde_json::Value::Number(n) => n.as_i64().map(V::Int).unwrap_or_else(|| V::Float(n.as_f64().unwrap())),
+        serde_json::Value::String(s) => V::Str(s.clone()),
+        serde_json::Value::Array(a) => V::List(a.iter().map(from_json).collect()),
+        serde_json::Value::Object(o) => V::Map(o.iter().map(|(k, v)| (k.clone(), from_json(v))).collect()),
+    }
+}
+
+/// Every case in testdata/gotmpl_golden.jsonl was rendered by Go's html/template
+/// (`go run ./rust/harness/mint render < rust/testdata/gotmpl_cases.jsonl`).
+#[test]
+fn matches_go_html_template() {
+    let mut failures = Vec::new();
+    for line in include_str!("../../testdata/gotmpl_golden.jsonl").lines().filter(|l| !l.trim().is_empty()) {
+        let c: serde_json::Value = serde_json::from_str(line).unwrap();
+        let (t, want) = (c["t"].as_str().unwrap(), c["out"].as_str().unwrap_or(""));
+        let got = Templates::parse_files(&[("t".into(), t.into())]).and_then(|ts| ts.render("t", &from_json(&c["d"])));
+        match got {
+            Ok(got) if got == want => {}
+            other => failures.push(format!("{t}\n  want {want:?}\n  got  {other:?}")),
+        }
+    }
+    assert!(failures.is_empty(), "{} mismatches:\n{}", failures.len(), failures.join("\n"));
+}
