@@ -63,7 +63,13 @@ impl HttpOptions {
 
     /// Go: newRequest (Accept JSON, User-Agent, conditional headers).
     pub fn request(&self, url: &str, fetch: &FetchRequest) -> reqwest::RequestBuilder {
-        let mut req = self.client().get(url).header("Accept", "application/json");
+        self.request_accepting(url, fetch, "application/json")
+    }
+
+    /// newRequest with Go's later Header.Set("Accept", …): reqwest's header() appends,
+    /// so the Accept value is set once here instead of being overridden afterwards.
+    pub fn request_accepting(&self, url: &str, fetch: &FetchRequest, accept: &str) -> reqwest::RequestBuilder {
+        let mut req = self.client().get(url).header("Accept", accept);
         if !self.user_agent.trim().is_empty() {
             req = req.header("User-Agent", &self.user_agent);
         }
@@ -187,7 +193,7 @@ pub async fn get_body(ctx: &Ctx, options: &HttpOptions, req: reqwest::RequestBui
 
 /// Go: getDocument. Returns the HTML text (None when not modified); parse it with scraper.
 pub async fn get_document(ctx: &Ctx, options: &HttpOptions, url: &str, fetch: &FetchRequest) -> Result<(Option<String>, ResponseMeta)> {
-    let req = options.request(url, fetch).header("Accept", "text/html,application/xhtml+xml");
+    let req = options.request_accepting(url, fetch, "text/html,application/xhtml+xml");
     let (body, meta) = get_body(ctx, options, req, url, "GET").await?;
     Ok((body.map(|b| String::from_utf8_lossy(&b).into_owned()), meta))
 }
@@ -435,5 +441,16 @@ mod send_tests {
         let client = reqwest::Client::new();
         let resp = super::send_idempotent(client.get(format!("http://{addr}/"))).await.expect("retried");
         assert_eq!(resp.text().await.unwrap(), "ok");
+    }
+}
+
+#[cfg(test)]
+mod accept_tests {
+    #[test]
+    fn document_requests_send_a_single_accept_header() {
+        let opts = super::HttpOptions::default();
+        let req = opts.request_accepting("https://example.test/", &super::FetchRequest::default(), "text/html,application/xhtml+xml").build().unwrap();
+        let accepts: Vec<_> = req.headers().get_all("accept").iter().collect();
+        assert_eq!(accepts, ["text/html,application/xhtml+xml"]);
     }
 }

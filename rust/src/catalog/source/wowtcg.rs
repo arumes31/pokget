@@ -128,7 +128,7 @@ impl Provider for WowTcgProvider {
             if image_base.is_empty() {
                 image_base = base.clone();
             }
-            let mut req = self.http.request(&endpoint, &request).header("Accept", "*/*");
+            let mut req = self.http.request_accepting(&endpoint, &request, "*/*");
             if self.http.user_agent.trim().is_empty() {
                 req = req.header("User-Agent", "RcardScanner/1.0");
             }
