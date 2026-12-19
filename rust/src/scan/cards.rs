@@ -1,0 +1,79 @@
+//! The in-memory card cache (Handler.MockCards, ReloadCardsOnly). Go fills it at
+//! startup and after catalog syncs; here the first scan loads it and
+//! `reload` is public so the admin refresh and the catalog worker can call it.
+use crate::models::Card;
+use sqlx::{PgPool, Row};
+use std::sync::{Arc, RwLock};
+
+static CACHE: RwLock<Option<Arc<Vec<Card>>>> = RwLock::new(None);
+/// Bumped on every reload so derived caches (set totals) know to rebuild.
+pub static GENERATION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static RELOAD: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+const QUERY: &str = "SELECT id::text, name, set_name, COALESCE(price_usd, 0)::numeric, COALESCE(price_eur, 0)::numeric,
+		COALESCE(image_url, ''), COALESCE(variant, ''), COALESCE(change_24h, 0)::float8, phash,
+		COALESCE(game, ''), COALESCE(language, ''), COALESCE(rarity, ''), COALESCE(set_code, ''),
+		COALESCE(collector_number, ''), catalog_active,
+		COALESCE(NULLIF(source_metadata->>'printed_name', ''), ''), COALESCE(source_card_id, ''),
+		COALESCE(substring(source_metadata->>'set_total' from '^[0-9]{1,5}$')::int, 0)
+		FROM cards WHERE superseded_by_card_id IS NULL AND (source_id IS NULL OR catalog_active = TRUE)
+		AND source_id IS DISTINCT FROM 'claude'";
+
+/// ReloadCardsOnly.
+pub async fn reload(db: &PgPool) -> Result<usize, sqlx::Error> {
+    let _guard = RELOAD.lock().await;
+    let rows = sqlx::query(QUERY).fetch_all(db).await?;
+    let mut all = Vec::with_capacity(rows.len().max(1024));
+    for r in rows {
+        // rows.Scan errors skip the row, like Go.
+        let card = (|| -> Result<Card, sqlx::Error> {
+            let printed: String = r.try_get(15)?;
+            let name: String = r.try_get(1)?;
+            let mut c = Card {
+                id: r.try_get(0)?,
+                set: r.try_get(2)?,
+                price_usd: r.try_get(3)?,
+                price_eur: r.try_get(4)?,
+                image_url: r.try_get(5)?,
+                variant: r.try_get(6)?,
+                change_24h: r.try_get(7)?,
+                phash: r.try_get(8)?,
+                game: r.try_get(9)?,
+                language: r.try_get(10)?,
+                rarity: r.try_get(11)?,
+                set_code: r.try_get(12)?,
+                collector_number: r.try_get(13)?,
+                catalog_active: r.try_get(14)?,
+                source_card_id: r.try_get(16)?,
+                set_total: r.try_get::<i32, _>(17)? as i64,
+                ..Default::default()
+            };
+            if !printed.is_empty() && printed.to_lowercase() != name.to_lowercase() {
+                c.localized_names = vec![printed];
+            }
+            c.name = name;
+            Ok(c)
+        })();
+        if let Ok(c) = card {
+            all.push(c);
+        }
+    }
+    let n = all.len();
+    *CACHE.write().unwrap() = Some(Arc::new(all));
+    GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    crate::log::info("Database: Reloaded cards into cache", &[("count", &n.to_string())]);
+    Ok(n)
+}
+
+/// The current snapshot, loading it on first use.
+pub async fn snapshot(db: Option<&PgPool>) -> Arc<Vec<Card>> {
+    if let Some(c) = CACHE.read().unwrap().clone() {
+        return c;
+    }
+    if let Some(db) = db
+        && let Err(e) = reload(db).await
+    {
+        crate::log::error("Database: Failed to load cards cache", &[("error", &e.to_string())]);
+    }
+    CACHE.read().unwrap().clone().unwrap_or_default()
+}

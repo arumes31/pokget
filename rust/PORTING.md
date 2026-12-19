@@ -1,0 +1,60 @@
+# Rust port ledger
+
+The Go app stays the reference until every gate below passes. Update this file in
+every port PR: it is the only durable record of what is done.
+
+## Deploy gate (all required before the Rust image replaces Go in production)
+
+1. Every route and package below is `done` with its parity check green.
+2. `rust-anything app replay` passes 100% against cases recorded from the Go app
+   (clean `origin/main` build, synthetic data, throwaway Postgres).
+3. The chromedp UI suite (`cmd/ui_scan_test`) passes against the Rust server.
+4. `go run ./cmd/pricegaps -fail-under-usd 80 -fail-under-eur 80` passes on a DB the
+   Rust workers filled.
+5. Image fingerprints: distance histogram of Rust vs stored hashes on a sample of
+   catalog images, and identical `scan_matrix` outcomes.
+6. Logs keep the slog text shape (`level=ERROR`, `status=5xx`) so the AGENTS.md deploy
+   check is not vacuous.
+7. Rollback: the last Go image tag is recorded before the switch.
+
+## Compatibility constraints
+
+- Schema: run on the existing schema; migrations read/write golang-migrate's
+  `schema_migrations(version, dirty)`. Never point sqlx's migrator at production.
+- Sessions: gorilla/securecookie format, key label `pokget:session:aes256` (done, golden
+  cookies from Go both ways).
+- Passwords: bcrypt hashes from Go must verify; cost 12.
+- CSRF / client IP / rate limits: same field and header names as the unchanged JS;
+  proxy-trust tests ported as tables.
+- Templates: html/template escapes by context; review every `{{` inside `<script>`,
+  `href`/`src`, `style`, `on*`.
+- CSRF key label is `rcard:csrf:auth` (changed by the rename PR, live since 2026-12-18; keep it).
+- DB pool: 40 open, 5 idle, 30 min lifetime, 5 min idle, readiness ping 10 s.
+
+## Status
+
+| Area | Go source | Status | Parity check |
+| --- | --- | --- | --- |
+| config | internal/config | done | env names/defaults |
+| db pool | internal/db (Connect) | done | sslmode table |
+| migrations | internal/db (ApplyMigrations) | done | pg_dump --schema-only + schema_migrations identical to golang-migrate, both directions |
+| health, static, manifest, sw | cmd/rcard/health.go, static.go | done | route tests |
+| session cookie | internal/auth (Store) | done | Go golden cookies, Go decodes Rust |
+| models | internal/models | todo | Go test tables |
+| auth (passwords, rate limit, proxy IP, middleware) | internal/auth | todo | Go test tables |
+| templates + render | templates/, handlers.render | todo | app replay |
+| handlers | internal/handlers | todo | app replay |
+| middleware | internal/middleware | todo | header tests |
+| errors | internal/errors | todo | JSON shape |
+| services | internal/service | todo | Go golden I/O |
+| price matching | internal/worker/price_match.go | todo | Go golden normaliser I/O |
+| workers | internal/worker | todo | Go test tables |
+| catalog + sources | internal/catalog, internal/catalog/source | todo | Go golden parser I/O per provider |
+| scan pipeline, claude detector | internal/service, internal/claudedetect | todo | hash histogram, scan_matrix |
+| cmd/catalog, cmd/pricegaps | cmd/* | todo | CLI output |
+
+## Tools
+
+- `rust-anything` 6.3.0 (crates.io, repo erkamyaman/rust-anything), run in Docker:
+  `analyze` ranked 19 units; `app record/capture/replay` is the HTTP parity harness.
+- Tests: `docker run --rm -v <repo>:/src -w /src/rust rust:1-alpine cargo test`.
