@@ -84,7 +84,7 @@ pub async fn get(url: &str, timeout: Option<Duration>) -> Result<reqwest::Respon
     if let Some(t) = timeout {
         req = req.timeout(t);
     }
-    req.send().await.map_err(transport_error)
+    crate::catalog::source::send_idempotent(req).await.map_err(transport_error)
 }
 
 /// Reads at most `limit` bytes of a body (io.LimitReader).

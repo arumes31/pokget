@@ -82,6 +82,27 @@ pub fn new_client(timeout: Duration) -> reqwest::Client {
     reqwest::Client::builder().timeout(timeout).build().expect("http client")
 }
 
+/// Sends a request, retrying once when a pooled keep-alive connection was already
+/// closed by the server: Go's http.Transport retries idempotent requests the same way.
+pub async fn send_idempotent(req: reqwest::RequestBuilder) -> reqwest::Result<reqwest::Response> {
+    let retry = req.try_clone();
+    match req.send().await {
+        Err(e) if retry.is_some() && stale_connection(&e) => retry.unwrap().send().await,
+        r => r,
+    }
+}
+
+fn stale_connection(e: &reqwest::Error) -> bool {
+    let mut src: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(e);
+    while let Some(s) = src {
+        if let Some(h) = s.downcast_ref::<hyper::Error>() {
+            return h.is_incomplete_message() || h.is_canceled();
+        }
+        src = s.source();
+    }
+    false
+}
+
 /// Go's resp.Status ("404 Not Found").
 pub fn status_text(s: reqwest::StatusCode) -> String {
     format!("{} {}", s.as_u16(), s.canonical_reason().unwrap_or(""))
@@ -146,7 +167,7 @@ pub fn decode_json(body: &[u8]) -> std::result::Result<Value, String> {
 
 /// Sends a request and returns the body (None when 304), failing on non-2xx like getJSON/getDocument.
 pub async fn get_body(ctx: &Ctx, options: &HttpOptions, req: reqwest::RequestBuilder, url: &str, _method: &str) -> Result<(Option<Vec<u8>>, ResponseMeta)> {
-    let mut resp = ctx.run(req.send()).await?.map_err(|e| Error::new(format!("catalog source: GET {url}: {}", transport_error(&e))))?;
+    let mut resp = ctx.run(send_idempotent(req)).await?.map_err(|e| Error::new(format!("catalog source: GET {url}: {}", transport_error(&e))))?;
     let meta = meta_of(&resp);
     if meta.not_modified {
         return Ok((None, meta));
@@ -390,5 +411,29 @@ impl<'a> J<'a> {
             Value::Array(a) => Value::Array(a.clone()),
             _ => Value::Null,
         }
+    }
+}
+
+#[cfg(test)]
+mod send_tests {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[tokio::test]
+    async fn retries_a_get_once_after_the_server_drops_the_connection() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            for n in 0..2 {
+                let (mut sock, _) = listener.accept().await.unwrap();
+                let mut buf = [0u8; 1024];
+                let _ = sock.read(&mut buf).await;
+                if n == 1 {
+                    let _ = sock.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok").await;
+                }
+            }
+        });
+        let client = reqwest::Client::new();
+        let resp = super::send_idempotent(client.get(format!("http://{addr}/"))).await.expect("retried");
+        assert_eq!(resp.text().await.unwrap(), "ok");
     }
 }
