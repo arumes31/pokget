@@ -15,6 +15,7 @@ use axum::{
 };
 
 pub mod auth;
+pub mod collection;
 pub mod pages;
 
 /// Go's rank table (service.Ranks).
