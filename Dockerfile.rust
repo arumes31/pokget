@@ -26,7 +26,7 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs && cargo fetch --locked && rm
 COPY rust ./
 RUN cargo build --release --locked && \
 	cp target/release/rcard /app/main && \
-	if [ -f target/release/catalog ]; then cp target/release/catalog /app/catalog; else printf '#!/bin/sh\necho "catalog binary not built" >&2\nexit 1\n' > /app/catalog && chmod +x /app/catalog; fi
+	cp target/release/catalog /app/catalog
 
 WORKDIR /app
 COPY templates ./templates
