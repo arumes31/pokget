@@ -11,6 +11,7 @@ mod models;
 mod web;
 mod db;
 mod routes;
+mod scope;
 mod session;
 
 use std::time::UNIX_EPOCH;
