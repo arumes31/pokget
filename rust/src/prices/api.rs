@@ -34,7 +34,7 @@ impl PriceClient {
             PriceClient::Tcgdex(c) => c.fetch(card).await,
             PriceClient::Scryfall(c) => scryfall(c, card).await,
             PriceClient::Ygoprodeck(c) => ygoprodeck(c, card).await,
-            PriceClient::Scraper => Err(PriceError::other(super::scraper::UNAVAILABLE)),
+            PriceClient::Scraper => Err(PriceError::other(super::scraper::fetch_error(card))),
             #[cfg(test)]
             PriceClient::Mock(f) => f(card),
         }
