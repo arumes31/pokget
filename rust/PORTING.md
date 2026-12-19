@@ -37,7 +37,7 @@ every port PR: it is the only durable record of what is done.
 | --- | --- | --- | --- |
 | config | internal/config | done | env names/defaults |
 | db pool | internal/db (Connect) | done | sslmode table |
-| migrations | internal/db (ApplyMigrations) | todo | schema_migrations on a test DB |
+| migrations | internal/db (ApplyMigrations) | done | pg_dump --schema-only + schema_migrations identical to golang-migrate, both directions |
 | health, static, manifest, sw | cmd/rcard/health.go, static.go | done | route tests |
 | session cookie | internal/auth (Store) | done | Go golden cookies, Go decodes Rust |
 | models | internal/models | todo | Go test tables |
