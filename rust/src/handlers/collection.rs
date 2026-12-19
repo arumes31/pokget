@@ -365,8 +365,8 @@ pub async fn dashboard(State(app): State<App>, req: Request) -> Response {
 
     let old: Option<Decimal> = sqlx::query_scalar(
         "
-		SELECT valuation 
-		FROM portfolio_history 
+		SELECT valuation
+		FROM portfolio_history
 		WHERE user_id = $1::uuid AND recorded_at <= NOW() - INTERVAL '24 hours'
 		ORDER BY recorded_at DESC LIMIT 1",
     )
