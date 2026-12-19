@@ -3,8 +3,43 @@ use super::HttpOptions;
 use crate::catalog::Provider;
 use std::collections::HashMap;
 
-pub fn default_providers(options: &HttpOptions, language: &str, _max_weiss_pages: i64) -> Vec<Box<dyn Provider>> {
-    vec![Box::new(super::tcgdex::TcgdexProvider { http: options.clone(), base_url: String::new(), language: language.into() })]
+pub fn default_providers(options: &HttpOptions, language: &str, max_weiss_pages: i64) -> Vec<Box<dyn Provider>> {
+    use super::*;
+    use crate::catalog::Game;
+    let o = || options.clone();
+    let tcgcsv = |id: i64, provider: &str, game: Game| -> Box<dyn Provider> { Box::new(tcgcsv::TcgcsvProvider::new(o(), id, provider, game, "")) };
+    vec![
+        Box::new(tcgdex::TcgdexProvider { http: o(), base_url: String::new(), language: language.into() }),
+        Box::new(scryfall::ScryfallProvider { http: o(), ..Default::default() }),
+        Box::new(onepiece_official::OnePieceOfficialProvider { http: o(), ..Default::default() }),
+        Box::new(lorcanajson::LorcanaJsonProvider { http: o(), language: language.into(), ..Default::default() }),
+        Box::new(weiss::WeissProvider { http: o(), max_pages: max_weiss_pages, ..Default::default() }),
+        Box::new(ygoprodeck::YgoprodeckProvider { http: o(), ..Default::default() }),
+        Box::new(swudb::SwudbProvider { http: o(), ..Default::default() }),
+        Box::new(fabcube::FabCubeProvider { http: o(), ..Default::default() }),
+        Box::new(digimon::DigimonCardIoProvider { http: o(), ..Default::default() }),
+        Box::new(grandarchive::GatcgProvider { http: o(), ..Default::default() }),
+        Box::new(altered::AlteredProvider { http: o(), language: language.into(), ..Default::default() }),
+        Box::new(sorcery::SorceryProvider { http: o(), ..Default::default() }),
+        Box::new(dbs::DbsMastersOfficialProvider { http: o(), ..Default::default() }),
+        Box::new(dbs::DbsFusionWorldOfficialProvider { http: o(), ..Default::default() }),
+        Box::new(unionarena::UnionArenaOfficialProvider { http: o(), ..Default::default() }),
+        Box::new(gundam::GundamOfficialProvider { http: o(), ..Default::default() }),
+        Box::new(battlespirits::BattleSpiritsSagaOfficialProvider { http: o(), ..Default::default() }),
+        Box::new(wowtcg::WowTcgProvider { http: o(), ..Default::default() }),
+        Box::new(fftcg::FftcgProvider { http: o(), language: language.into(), ..Default::default() }),
+        Box::new(shadowverse::ShadowverseEvolveProvider { http: o(), ..Default::default() }),
+        Box::new(godzilla::GodzillaProvider { http: o(), ..Default::default() }),
+        Box::new(universus::UniVersusProvider { http: o(), ..Default::default() }),
+        Box::new(vanguard::VanguardProvider { http: o(), ..Default::default() }),
+        Box::new(hololive::HololiveProvider { http: o(), ..Default::default() }),
+        Box::new(duelmasters::DuelMastersProvider { http: o(), ..Default::default() }),
+        tcgcsv(90, "cookierun_braverse", Game::CookieRun),
+        tcgcsv(17, "force_of_will", Game::ForceOfWill),
+        tcgcsv(67, "wixoss", Game::WIXOSS),
+        tcgcsv(78, "alpha_clash", Game::AlphaClash),
+        tcgcsv(89, "riftbound", Game::Riftbound),
+    ]
 }
 
 /// The exact HTTPS hostnames each source's images may come from (redirects included).
@@ -42,4 +77,23 @@ pub fn default_image_hosts() -> HashMap<String, Vec<String>> {
         ("riftbound", &["tcgplayer-cdn.tcgplayer.com"]),
     ];
     table.iter().map(|(k, v)| (k.to_string(), v.iter().map(|h| h.to_string()).collect())).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Go: TestDefaultImageHostsCoversPrimaryProviders, plus the Go registry order.
+    #[test]
+    fn image_hosts_cover_every_provider_in_go_order() {
+        let hosts = default_image_hosts();
+        let providers = default_providers(&HttpOptions::default(), "en", 1);
+        let ids: Vec<String> = providers.iter().map(|p| p.id()).collect();
+        for id in &ids {
+            let h = hosts.get(id).unwrap_or_else(|| panic!("primary provider {id:?} has no image hostname allowlist"));
+            assert!(!h.is_empty() && h.iter().all(|x| !x.is_empty()), "{id}");
+        }
+        assert_eq!(ids.len(), 30);
+        assert_eq!(ids[..3], ["tcgdex", "scryfall", "onepiece_official"]);
+    }
 }

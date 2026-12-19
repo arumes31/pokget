@@ -6,6 +6,16 @@ license = "MIT"
 publish = false
 default-run = "rcard"
 
+[[bin]]
+name = "rcard"
+path = "src/main.rs"
+
+[[bin]]
+name = "catalog"
+path = "src/bin/catalog/main.rs"
+# The shared catalog modules are tested through the rcard binary.
+test = false
+
 [dependencies]
 axum = "0.8"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "signal", "sync", "fs"] }

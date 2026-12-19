@@ -13,6 +13,7 @@ mod db;
 mod routes;
 mod session;
 mod catalog;
+mod catalog_workers;
 
 use std::time::UNIX_EPOCH;
 
