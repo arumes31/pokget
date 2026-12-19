@@ -40,21 +40,29 @@ every port PR: it is the only durable record of what is done.
 | migrations | internal/db (ApplyMigrations) | done | pg_dump --schema-only + schema_migrations identical to golang-migrate, both directions |
 | health, static, manifest, sw | cmd/rcard/health.go, static.go | done | route tests |
 | session cookie | internal/auth (Store) | done | Go golden cookies, Go decodes Rust |
-| models | internal/models | todo | Go test tables |
-| auth (passwords, rate limit, proxy IP, middleware) | internal/auth | todo | Go test tables |
-| templates + render | templates/, handlers.render | todo | app replay |
-| handlers | internal/handlers | todo | app replay |
-| middleware | internal/middleware | todo | header tests |
-| errors | internal/errors | todo | JSON shape |
-| services | internal/service | todo | Go golden I/O |
-| price matching | internal/worker/price_match.go | todo | Go golden normaliser I/O |
-| workers | internal/worker | todo | Go test tables |
-| catalog + sources | internal/catalog, internal/catalog/source | todo | Go golden parser I/O per provider |
-| scan pipeline, claude detector | internal/service, internal/claudedetect | todo | hash histogram, scan_matrix |
-| cmd/catalog, cmd/pricegaps | cmd/* | todo | CLI output |
+| models | internal/models | done | Go test tables |
+| auth (passwords, rate limit, proxy IP, middleware) | internal/auth | done | Go test tables |
+| templates + render | templates/, handlers.render | done | app replay |
+| handlers | internal/handlers | done | app replay |
+| middleware | internal/middleware | done | header tests |
+| errors | internal/errors | done | JSON shape |
+| services | internal/service | done | Go golden I/O |
+| price matching | internal/worker/price_match.go | done | Go golden normaliser I/O |
+| workers | internal/worker | done | Go test tables |
+| catalog + sources | internal/catalog, internal/catalog/source | done | Go golden parser I/O per provider |
+| scan pipeline, claude detector | internal/service, internal/claudedetect | done | hash histogram, scan_matrix |
+| cmd/catalog, cmd/pricegaps | cmd/* | done | CLI output |
 
 ## Tools
 
 - `rust-anything` 6.3.0 (crates.io, repo erkamyaman/rust-anything), run in Docker:
   `analyze` ranked 19 units; `app record/capture/replay` is the HTTP parity harness.
 - Tests: `docker run --rm -v <repo>:/src -w /src/rust rust:1-alpine cargo test`.
+
+## Status (2026-12-19)
+
+Production runs the Rust build (PR #439, #440, #441). Verified: 83/83 parity replay cases,
+write-flow smoke identical to Go (`rust/harness/smoke.sh`), catalog rows identical to Go's
+`cmd/catalog` for a live sync, pHash vs Go on 68 real images (PNG 0 bits, JPEG ≤ 2, lossy
+WebP ≤ 4 on rotations), the TCGplayer scraper's live price equal to Go's, and the container
+smoke gate. Cardmarket returns 403 to datacenter IPs for both Go and Rust.
