@@ -27,6 +27,9 @@ base64 = "0.22"
 rand = "0.9"
 subtle = "2"
 tower = { version = "0.5", features = ["util"] }
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio", "server", "server-graceful"] }
+crc = "3"
 
 [dev-dependencies]
 

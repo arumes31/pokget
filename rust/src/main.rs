@@ -12,8 +12,11 @@ mod web;
 mod db;
 mod routes;
 mod session;
+mod migrate;
+mod server;
+mod workers;
 
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 
 /// Same rule as the Go app: the tailwind.css mtime, else "1".
 fn build_version(static_dir: &str) -> String {
@@ -25,25 +28,77 @@ fn build_version(static_dir: &str) -> String {
         .unwrap_or_else(|| "1".into())
 }
 
+/// Go's default slog handler before SetDefault: `2006/01/02 15:04:05 ERROR msg error="…"` on stderr.
+fn fatal_before_logger(msg: &str, err: &str) -> ! {
+    eprintln!("{} ERROR {msg} error={err:?}", chrono::Local::now().format("%Y/%m/%d %H:%M:%S"));
+    std::process::exit(1)
+}
+
+fn fatal(msg: &str, err: &str) -> ! {
+    log::error(msg, &[("error", err)]);
+    std::process::exit(1)
+}
+
+/// cmd/rcard main: config → logging → DB (retry) → migrations → schema check → seed →
+/// templates → state → workers → router → serve until SIGINT/SIGTERM → graceful shutdown.
 #[tokio::main]
 async fn main() {
-    let cfg = config::Config::load().unwrap_or_else(|e| {
-        eprintln!("{e}");
-        std::process::exit(1)
-    });
+    let cfg = config::Config::load().unwrap_or_else(|e| fatal_before_logger("Failed to load configuration", &e));
+    if let Err(e) = workers::validate_runtime_config(&cfg) {
+        fatal_before_logger("Invalid worker configuration", &e);
+    }
     log::init(&cfg.log_format, cfg.debug);
-    let db = db::pool(&cfg).unwrap_or_else(|e| {
-        eprintln!("{e}");
-        std::process::exit(1)
-    });
-    let templates = gotmpl::Templates::load_dir("templates").unwrap_or_else(|e| {
-        log::error("Failed to parse templates", &[("error", &e.to_string())]);
-        std::process::exit(1)
-    });
-    let state = std::sync::Arc::new(app::Inner::new(cfg.clone(), Some(db), templates, build_version("static"), "static".into()));
-    let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", cfg.app_port)).await.expect("bind");
-    log::log(log::Level::Info, "Server starting", &[("port", &cfg.app_port)]);
-    axum::serve(listener, routes::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>()).await.expect("serve");
+
+    let db = db::connect_with_retry(&cfg, 5, Duration::from_secs(1), Duration::from_secs(30)).await.unwrap_or_else(|e| fatal("Database connection failed", &e));
+    if let Err(e) = migrate::apply(&db, &cfg.migrations_path).await {
+        fatal("Migration error", &e);
+    }
+    if let Err(e) = db::validate_runtime_schema(&db).await {
+        fatal("Runtime schema validation failed", &e);
+    }
+    // initServices: the seed failure is logged, not fatal.
+    if let Err(e) = db::seed(&db).await {
+        log::error("Database seeding failed", &[("error", &e.to_string())]);
+    }
+    // INTEGRATOR: initServices also builds the price clients, data sync worker, catalog
+    // repository/worker and image worker; failures there log "Initialization failed" and exit 1.
+
+    let templates = gotmpl::Templates::load_dir("templates").unwrap_or_else(|e| fatal("Failed to parse templates", &e.to_string()));
+    // INTEGRATOR: LLM service, detection pipeline and configureClaudeDetector
+    // ("Failed to configure Claude detector", exit 1) go here.
+    let state = std::sync::Arc::new(app::Inner::new(cfg.clone(), Some(db.clone()), templates, build_version("static"), "static".into()));
+    // INTEGRATOR: warmCardsCache(h): "Database: Loaded cards into cache" count=N, or
+    // "Database: Failed to load cards cache" error=… once the card cache is ported.
+
+    let mut supervisor = workers::Supervisor::new();
+    // INTEGRATOR: startBackgroundWorkers. Connect these once the worker ports land
+    // (each gets supervisor.stop_token() via supervisor.spawn and reloads the card cache
+    // on change), then delete this comment:
+    //   supervisor.spawn(|stop| crate::worker::run_price_workers(state.clone(), stop));
+    //   supervisor.spawn(|stop| crate::catalog::run_catalog_workers(state.clone(), stop));
+    // plus llmSvc.AutoSetupContext and the 30 s fingerprint reload ticker with
+    // workers::ProgressReporter.
+
+    let router = routes::router(state);
+    log::info("Server starting", &[("port", &cfg.app_port)]);
+    let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", cfg.app_port)).await.unwrap_or_else(|e| fatal("Server failed to start", &e.to_string()));
+    let graceful = server::serve(listener, router, cfg.write_timeout, server::shutdown_signal()).await;
+
+    // gracefulShutdown(srv, workerCancel, dataWorker, backgroundWorkers, auditSvc, 10s)
+    log::info("Shutting down server...", &[]);
+    supervisor.cancel();
+    // INTEGRATOR: dataWorker.Stop() here.
+    let until = tokio::time::Instant::now() + Duration::from_secs(10);
+    if tokio::time::timeout_at(until, graceful.shutdown()).await.is_err() {
+        log::error("Server forced to shutdown", &[("error", "context deadline exceeded")]);
+    }
+    if !supervisor.wait(until).await {
+        log::warn("Background workers did not stop before shutdown deadline", &[("error", "context deadline exceeded")]);
+    }
+    // INTEGRATOR: dataWorker.Close() ("Data sync providers did not close cleanly") here.
+    // service::audit spawns each insert, so there is no queue to drain like AuditService.CloseContext.
+    log::info("Server exiting", &[]);
+    db.close().await;
 }
 
 #[cfg(test)]
