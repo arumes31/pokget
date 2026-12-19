@@ -95,7 +95,12 @@ async fn main() {
                 }
             });
         });
-        let hooks = catalog_workers::CatalogHooks { on_catalog_changed: Some(reload), reload_fingerprints: None };
+        let fp_pool = db.clone();
+        // fingerprintSvc.ReloadCards: new image fingerprints reach the scanner's card cache.
+        let reload_fingerprints: std::sync::Arc<dyn Fn() -> Result<(), String> + Send + Sync> = std::sync::Arc::new(move || {
+            tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(scan::cards::reload(&fp_pool))).map(|_| ()).map_err(|e| e.to_string())
+        });
+        let hooks = catalog_workers::CatalogHooks { on_catalog_changed: Some(reload), reload_fingerprints: Some(reload_fingerprints) };
         supervisor.spawn(move |_| catalog_workers::run_catalog_workers_with(app, stop, hooks));
     }
 
