@@ -1,4 +1,6 @@
 mod config;
+mod log;
+mod web;
 mod db;
 mod routes;
 mod session;
@@ -21,13 +23,15 @@ async fn main() {
         eprintln!("{e}");
         std::process::exit(1)
     });
+    log::init(&cfg.log_format, cfg.debug);
     let db = db::pool(&cfg).unwrap_or_else(|e| {
         eprintln!("{e}");
         std::process::exit(1)
     });
     let state = routes::AppState { db: Some(db), build_version: build_version("static"), static_dir: "static".into() };
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", cfg.app_port)).await.expect("bind");
-    axum::serve(listener, routes::router(state)).await.expect("serve");
+    log::log(log::Level::Info, "Server starting", &[("port", &cfg.app_port)]);
+    axum::serve(listener, routes::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>()).await.expect("serve");
 }
 
 #[cfg(test)]

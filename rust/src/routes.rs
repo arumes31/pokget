@@ -26,7 +26,10 @@ pub fn router(state: AppState) -> Router {
         .route("/sw.js", get(service_worker))
         .route("/static/manifest.json", get(manifest))
         .route("/static/{*path}", get(static_file))
+        .fallback(|| async { crate::web::not_found() })
         .with_state(state)
+        .layer(axum::middleware::from_fn(crate::web::security_headers))
+        .layer(axum::middleware::from_fn(crate::web::request_log))
 }
 
 async fn ready(State(s): State<AppState>) -> Response {
@@ -50,12 +53,12 @@ async fn service_worker(State(s): State<AppState>, req: Request) -> Response {
 async fn static_file(State(s): State<AppState>, req: Request) -> Response {
     // No directory listings.
     if req.uri().path().ends_with('/') {
-        return StatusCode::NOT_FOUND.into_response();
+        return crate::web::not_found();
     }
     let (mut parts, body) = req.into_parts();
     let rest = parts.uri.path_and_query().and_then(|p| p.as_str().strip_prefix("/static")).unwrap_or("/").to_string();
     parts.uri = rest.parse().unwrap_or_default();
-    ServeDir::new(&s.static_dir).oneshot(Request::from_parts(parts, body)).await.into_response()
+    crate::web::go_404(ServeDir::new(&s.static_dir).oneshot(Request::from_parts(parts, body)).await.into_response())
 }
 
 async fn manifest(State(s): State<AppState>) -> Response {
