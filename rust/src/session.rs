@@ -4,7 +4,6 @@
 //! Cookie = base64url(date "|" base64url(iv ‖ AES-256-CTR(gob)) "|" HMAC-SHA256(hash_key, name|date|value)).
 //! The gob payload is the map[interface{}]interface{} {"user_id": string, "session_version": int64}.
 use aes::Aes256;
-use base64::{Engine, engine::general_purpose::URL_SAFE as B64};
 use ctr::cipher::{KeyIvInit, StreamCipher};
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
@@ -36,35 +35,16 @@ impl Codec {
         Codec { hash_key: master_key.as_bytes().to_vec(), enc_key: mac.finalize().into_bytes().into() }
     }
 
-    fn mac(&self, name: &str, date: &str, value: &str) -> HmacSha256 {
-        let mut m = HmacSha256::new_from_slice(&self.hash_key).unwrap();
-        m.update(format!("{name}|{date}|{value}").as_bytes());
-        m
-    }
-
     pub fn encode(&self, s: &Session, now: i64) -> String {
         let mut buf = gob_encode(s);
         let iv: [u8; 16] = rand::random();
         Aes256Ctr::new(&self.enc_key.into(), &iv.into()).apply_keystream(&mut buf);
-        let value = B64.encode([iv.as_slice(), &buf].concat());
-        let date = now.to_string();
-        let sum = self.mac(COOKIE_NAME, &date, &value).finalize().into_bytes();
-        let mut out = format!("{date}|{value}|").into_bytes();
-        out.extend_from_slice(&sum);
-        B64.encode(out)
+        crate::securecookie::encode(&self.hash_key, COOKIE_NAME, &[iv.as_slice(), &buf].concat(), now)
     }
 
     /// None for forged, expired or undecodable cookies (treated as logged out).
     pub fn decode(&self, cookie: &str, now: i64) -> Option<Session> {
-        let raw = B64.decode(cookie).ok()?;
-        let mut parts = raw.splitn(3, |b| *b == b'|');
-        let (date, value, sum) = (parts.next()?, parts.next()?, parts.next()?);
-        let (date, value) = (std::str::from_utf8(date).ok()?, std::str::from_utf8(value).ok()?);
-        self.mac(COOKIE_NAME, date, value).verify_slice(sum).ok()?;
-        if date.parse::<i64>().ok()? < now - MAX_AGE_SECS {
-            return None;
-        }
-        let mut buf = B64.decode(value).ok()?;
+        let mut buf = crate::securecookie::decode(&self.hash_key, COOKIE_NAME, cookie, now, MAX_AGE_SECS)?;
         if buf.len() < 16 {
             return None;
         }
@@ -210,6 +190,7 @@ fn gob_decode(buf: &[u8]) -> Option<Session> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use base64::{Engine, engine::general_purpose::URL_SAFE as B64};
 
     const KEY: &str = "0123456789abcdef0123456789abcdef-test-key";
     const UID: &str = "3f1c2b9e-1111-4222-8333-444455556666";
