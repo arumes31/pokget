@@ -17,6 +17,8 @@ mod session;
 mod migrate;
 mod server;
 mod workers;
+mod catalog;
+mod catalog_workers;
 
 use std::time::{Duration, UNIX_EPOCH};
 
