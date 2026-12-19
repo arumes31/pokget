@@ -12,6 +12,8 @@ mod web;
 mod db;
 mod routes;
 mod session;
+mod prices;
+mod worker;
 
 use std::time::UNIX_EPOCH;
 
