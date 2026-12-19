@@ -12,6 +12,7 @@ mod web;
 mod db;
 mod routes;
 mod session;
+mod catalog;
 
 use std::time::UNIX_EPOCH;
 

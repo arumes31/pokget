@@ -4,10 +4,11 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 publish = false
+default-run = "rcard"
 
 [dependencies]
 axum = "0.8"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "signal"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "signal", "sync", "fs"] }
 tower-http = { version = "0.6", features = ["fs"] }
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "chrono", "rust_decimal", "uuid", "json"] }
 serde_json = "1"
@@ -17,7 +18,7 @@ ipnet = "2"
 rust_decimal = "1"
 multer = "3"
 bytes = "1"
-futures-util = { version = "0.3", default-features = false }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 aes = "0.8"
 ctr = "0.9"
@@ -27,6 +28,12 @@ base64 = "0.22"
 rand = "0.9"
 subtle = "2"
 tower = { version = "0.5", features = ["util"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+scraper = "0.24"
+flate2 = "1"
+tokio-util = "0.7"
+hex = "0.4"
 
 [dev-dependencies]
 
