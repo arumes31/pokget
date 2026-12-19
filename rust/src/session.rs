@@ -218,7 +218,7 @@ mod tests {
         include_str!("../testdata/session_cookies.txt")
             .lines()
             .filter_map(|l| l.split_once(' '))
-            .filter_map(|(v, c)| Some((v.parse().ok()?, c.to_string())))
+            .filter_map(|(v, c)| Some((v.parse().ok()?, c.trim().to_string())))
             .collect()
     }
 
