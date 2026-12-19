@@ -10,7 +10,7 @@ pub enum PriceClient {
     Tcgdex(TcgdexClient),
     Scryfall(BaseClient),
     Ygoprodeck(BaseClient),
-    /// DefaultPriceClient (TCGplayer + Cardmarket scrapers): not ported, see super::scraper.
+    /// DefaultPriceClient (TCGplayer + Cardmarket scrapers, see super::scraper).
     Scraper,
     #[cfg(test)]
     Mock(std::sync::Arc<dyn Fn(&Card) -> Result<(f64, f64), PriceError> + Send + Sync>),
@@ -34,9 +34,18 @@ impl PriceClient {
             PriceClient::Tcgdex(c) => c.fetch(card).await,
             PriceClient::Scryfall(c) => scryfall(c, card).await,
             PriceClient::Ygoprodeck(c) => ygoprodeck(c, card).await,
-            PriceClient::Scraper => Err(PriceError::other(super::scraper::fetch_error(card))),
+            PriceClient::Scraper => super::scraper::fetch(card, None).await,
             #[cfg(test)]
             PriceClient::Mock(f) => f(card),
+        }
+    }
+
+    /// FetchPriceContext under the caller's deadline; the scraper keeps a USD price
+    /// it already has when the deadline passes during the Cardmarket request.
+    pub async fn fetch_until(&self, card: &Card, deadline: tokio::time::Instant) -> Result<(f64, f64), PriceError> {
+        match self {
+            PriceClient::Scraper => super::scraper::fetch(card, Some(deadline)).await,
+            _ => tokio::time::timeout_at(deadline, self.fetch(card)).await.unwrap_or_else(|_| Err(PriceError::deadline())),
         }
     }
 
@@ -65,8 +74,7 @@ impl PriceClient {
     }
 }
 
-/// cmd/rcard defaultPriceClients. The "*" chain keeps Go's shape (chain lookup,
-/// circuit key) but its scraper is not ported and always fails.
+/// cmd/rcard defaultPriceClients.
 pub fn default_clients() -> Vec<(&'static str, Vec<PriceClient>)> {
     vec![
         ("pokemon", vec![PriceClient::Tcgdex(TcgdexClient { base_url: String::new(), language: "en".into() })]),

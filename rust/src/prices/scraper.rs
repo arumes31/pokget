@@ -1,23 +1,13 @@
-//! internal/service/price.go. The scrapers themselves are not ported: TCGplayer
-//! needs a headless browser (chromedp) and Cardmarket answers server traffic with
-//! Cloudflare 403s. The "*" chain therefore always fails with [`UNAVAILABLE`].
-//! The pure helpers are ported so the handlers (condition multipliers) and a
-//! later scraper port can use them.
-#![allow(dead_code)] // the helpers wait for the scraper port and the portfolio handlers
-use super::{normalize_game, query_escape};
+//! internal/service/price.go: the TCGplayer (headless Chromium) and Cardmarket
+//! (HTTP + HTML) scrapers behind the "*" price chain, and their helpers.
+use super::{Kind, PriceError, normalize_game, parse_price, query_escape};
+use chromiumoxide::{Browser, BrowserConfig, Page};
+use futures_util::StreamExt;
+use std::{
+    sync::{LazyLock, Mutex},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
 use crate::{handlers::pages::path_escape, models::Card};
-
-pub const UNAVAILABLE: &str = "price scraper unavailable: the TCGplayer and Cardmarket scrapers are not ported to the Rust build";
-
-/// ScraperPriceClient.FetchPriceContext without the scrapers: the same WARN line and
-/// the same errors.Join(cardmarket, tcgplayer) text Go produces for unsupported games;
-/// supported games get [`UNAVAILABLE`] where Go would report a network error.
-pub fn fetch_error(card: &Card) -> String {
-    let tcg = tcgplayer_product(&card.game).err().unwrap_or_else(|| UNAVAILABLE.to_string());
-    crate::log::warn("Scraper: TCGPlayer scrape failed", &[("card", &card.name), ("error", &tcg)]);
-    let cm = cardmarket_game_segment(&card.game).err().unwrap_or_else(|| UNAVAILABLE.to_string());
-    format!("{cm}\n{tcg}")
-}
 
 /// parseCardmarketPrice: German locale ("1.234,56 €").
 pub fn parse_cardmarket_price(text: &str) -> Result<f64, String> {
@@ -109,6 +99,363 @@ pub fn apply_condition_multiplier(price: f64, condition: &str, multipliers: Opti
     }
 }
 
+use crate::log;
+
+const USER_AGENTS: [&str; 3] = [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Mobile/15E148 Safari/604.1",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/118.0.0.0 Safari/537.36",
+];
+
+/// NewScraperPriceClient's Cardmarket scraper (one per process, like the one Go client).
+static CARDMARKET: LazyLock<Cardmarket> = LazyLock::new(|| Cardmarket::new("https://www.cardmarket.com"));
+/// cardmarketRequestSchedule: at most one www.cardmarket.com request every 2 s.
+static CM_SCHEDULE: tokio::sync::Mutex<Option<Instant>> = tokio::sync::Mutex::const_new(None);
+/// colly's collector with SetRequestTimeout(15s).
+static CM_HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| reqwest::Client::builder().timeout(Duration::from_secs(15)).build().expect("http client"));
+
+/// ScraperPriceClient.FetchPriceContext: TCGplayer (USD), then Cardmarket (EUR).
+/// `deadline` is the caller's context deadline: a USD price found before it survives
+/// a Cardmarket request that is still pending when it passes (Go checks ctx.Err()).
+pub async fn fetch(card: &Card, deadline: Option<tokio::time::Instant>) -> Result<(f64, f64), PriceError> {
+    let tcg = match deadline {
+        Some(d) => tokio::time::timeout_at(d, TCGPLAYER.scrape(card)).await.unwrap_or_else(|_| Err(PriceError::deadline())),
+        None => TCGPLAYER.scrape(card).await,
+    };
+    let (usd, tcg_err) = match tcg {
+        Ok(p) => (p, None),
+        Err(e) => {
+            log::warn("Scraper: TCGPlayer scrape failed", &[("card", &card.name), ("error", &e.msg)]);
+            (0.0, Some(e))
+        }
+    };
+    // Go's ScrapeWithRetryContext checks ctx.Err() first: an expired resolve never
+    // starts Cardmarket (and never takes its request slot).
+    let expired = deadline.is_some_and(|d| tokio::time::Instant::now() >= d);
+    let cm = match deadline {
+        _ if expired => None,
+        Some(d) => tokio::time::timeout_at(d, CARDMARKET.scrape(card)).await.ok(),
+        None => Some(CARDMARKET.scrape(card).await),
+    };
+    let Some(cm) = cm else {
+        return if usd > 0.0 { Ok((usd, 0.0)) } else { Err(PriceError::deadline()) };
+    };
+    let (eur, cm_err) = match cm {
+        Ok(p) => (p, None),
+        Err(e) => (0.0, Some(e)),
+    };
+    if cm_err.as_ref().is_some_and(|e| e.kind == Kind::Blocked) {
+        log::warn("Scraper: Cardmarket blocked", &[("card", &card.name)]);
+    }
+    if usd > 0.0 && eur <= 0.0 {
+        return Ok((usd, 0.0));
+    }
+    if usd <= 0.0 && eur <= 0.0 {
+        let errs: Vec<PriceError> = cm_err.into_iter().chain(tcg_err).collect();
+        if errs.is_empty() {
+            return Err(PriceError::new(Kind::NoPrice, format!("no price for {:?} from any source", card.name)));
+        }
+        return Err(join_errors(&errs));
+    }
+    match cm_err {
+        Some(e) => Err(e),
+        None => Ok((usd, eur)),
+    }
+}
+
+/// errors.Join(cardmarket, tcgplayer): the worker's errors.Is(context.Canceled) check
+/// comes before the blocked one, so a cancellation in either wins.
+fn join_errors(errs: &[PriceError]) -> PriceError {
+    let mut err = super::join(errs);
+    if errs.iter().any(|e| e.kind == Kind::Cancelled) {
+        err.kind = Kind::Cancelled;
+    }
+    err
+}
+
+/// CardmarketScraper.
+pub struct Cardmarket {
+    pub base_url: String,
+    blocked_until: Mutex<Option<Instant>>,
+    /// Waits for the shared 2 s request slot (www.cardmarket.com only, like Go).
+    throttle: bool,
+}
+
+fn blocked(msg: &str) -> PriceError {
+    PriceError::new(Kind::Blocked, format!("price source blocked: {msg}"))
+}
+
+impl Cardmarket {
+    pub fn new(base_url: &str) -> Self {
+        let throttle = url::Url::parse(base_url).ok().and_then(|u| u.host_str().map(|h| h.eq_ignore_ascii_case("www.cardmarket.com"))).unwrap_or(false);
+        Cardmarket { base_url: base_url.to_string(), blocked_until: Mutex::new(None), throttle }
+    }
+
+    fn is_blocked(&self) -> bool {
+        self.blocked_until.lock().unwrap().is_some_and(|t| t > Instant::now())
+    }
+
+    /// ScrapeContext.
+    pub async fn scrape(&self, card: &Card) -> Result<f64, PriceError> {
+        self.scrape_with_retry(card, 3).await
+    }
+
+    /// ScrapeWithRetryContext: a 429 backs off 5 s, 10 s, 15 s and retries.
+    pub async fn scrape_with_retry(&self, card: &Card, mut max_retries: i64) -> Result<f64, PriceError> {
+        loop {
+            let (res, got429) = self.attempt(card).await;
+            if !(got429 && max_retries > 0) {
+                return res;
+            }
+            let backoff = Duration::from_secs(5 * (4 - max_retries).max(0) as u64);
+            log::warn("CardmarketScraper: Rate limited, backing off before retry", &[("card", &card.name), ("backoff", &log::go_duration(backoff)), ("retries_left", &(max_retries - 1).to_string())]);
+            tokio::time::sleep(backoff).await;
+            max_retries -= 1;
+        }
+    }
+
+    async fn attempt(&self, card: &Card) -> (Result<f64, PriceError>, bool) {
+        if self.is_blocked() {
+            return (Err(blocked("Cardmarket temporarily paused after HTTP 403")), false);
+        }
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        let ua = USER_AGENTS[(nanos % USER_AGENTS.len() as u128) as usize];
+        let segment = match cardmarket_game_segment(&card.game) {
+            Ok(s) => s,
+            Err(e) => return (Err(PriceError::other(e)), false),
+        };
+        let cm_url = cardmarket_product_url(&self.base_url, segment, card);
+        if self.throttle {
+            let mut next = CM_SCHEDULE.lock().await;
+            if let Some(t) = *next {
+                tokio::time::sleep_until(t.into()).await;
+            }
+            // A concurrent request may have hit the 403 while this one waited for its slot.
+            if self.is_blocked() {
+                return (Err(blocked("Cardmarket temporarily paused after HTTP 403")), false);
+            }
+            *next = Some(Instant::now() + Duration::from_secs(2));
+        }
+        log::info("CardmarketScraper: Scraping", &[("url", &cm_url)]);
+
+        let visit_failed = |e: &str| log::error("CardmarketScraper: Failed to visit URL", &[("url", &cm_url), ("error", e)]);
+        let res = match CM_HTTP.get(&cm_url).header("User-Agent", ua).header("Accept", "*/*").send().await {
+            Ok(r) => r,
+            Err(e) => {
+                let e = e.to_string();
+                log::error("CardmarketScraper: Request failed", &[("url", &cm_url), ("status", "0"), ("error", &e)]);
+                visit_failed(&e);
+                return (Err(PriceError::other(e)), false);
+            }
+        };
+        let status = res.status();
+        // colly treats every status >= 203 as an error and skips the HTML callbacks.
+        if status.as_u16() >= 203 {
+            let text = status.canonical_reason().unwrap_or("");
+            let mut err = PriceError::other(text);
+            let got429 = status.as_u16() == 429;
+            if status.as_u16() == 403 {
+                *self.blocked_until.lock().unwrap() = Some(Instant::now() + Duration::from_secs(24 * 3600));
+                err = blocked(&format!("Cardmarket returned HTTP {}", status.as_u16()));
+            } else if got429 {
+                let retry_after = res.headers().get("Retry-After").and_then(|v| v.to_str().ok()).unwrap_or("");
+                log::warn("CardmarketScraper: Rate limited (429)", &[("url", &cm_url), ("retry_after", retry_after)]);
+            } else {
+                log::error("CardmarketScraper: Request failed", &[("url", res.url().as_str()), ("status", &status.as_u16().to_string()), ("error", text)]);
+            }
+            visit_failed(text);
+            return (Err(err), got429);
+        }
+        let is_html = res.headers().get("Content-Type").and_then(|v| v.to_str().ok()).is_some_and(|c| c.to_ascii_lowercase().contains("html"));
+        let body = match res.text().await {
+            Ok(b) => b,
+            Err(e) => {
+                let e = e.to_string();
+                visit_failed(&e);
+                return (Err(PriceError::other(e)), false);
+            }
+        };
+        let (mut eur, mut found, mut scrape_err) = (0.0, false, None);
+        if is_html {
+            let doc = scraper::Html::parse_document(&body);
+            let sel = scraper::Selector::parse(".price-container .color-primary").expect("selector");
+            for el in doc.select(&sel) {
+                let text: String = el.text().collect();
+                match parse_cardmarket_price(&text) {
+                    Ok(p) => {
+                        eur = p;
+                        found = true;
+                    }
+                    Err(e) => {
+                        log::error("CardmarketScraper: Failed to parse price", &[("text", &text), ("error", &e)]);
+                        scrape_err = Some(PriceError::other(e));
+                    }
+                }
+            }
+        }
+        match scrape_err {
+            Some(e) => (Err(e), false),
+            None if !found => (Err(PriceError::other(format!("price element not found for {:?}", card.name))), false),
+            None => (Ok(eur), false),
+        }
+    }
+}
+
+/// NewTCGPlayerScraper(1): one shared Chromium, one tab at a time.
+static TCGPLAYER: LazyLock<TcgPlayer> = LazyLock::new(|| TcgPlayer { browser: tokio::sync::Mutex::new(None), slots: tokio::sync::Semaphore::new(1) });
+
+/// TCGPlayerScraper.
+pub struct TcgPlayer {
+    browser: tokio::sync::Mutex<Option<Browser>>,
+    slots: tokio::sync::Semaphore,
+}
+
+const TCG_POLL_EXPRESSION: &str = r#"(() => {
+    const selectors = ['.product-card__market-price--value', '.search-result__market-price--value'];
+    return selectors.some((selector) => {
+        const element = document.querySelector(selector);
+        return Boolean(element && element.textContent.trim());
+    });
+})()"#;
+
+/// tcgPlayerPriceExpression: both the new and the old TCGplayer class names.
+const TCG_PRICE_EXPRESSION: &str = r#"(() => {
+    const selectors = ['.product-card__market-price--value', '.search-result__market-price--value'];
+    for (const selector of selectors) {
+        const element = document.querySelector(selector);
+        if (element && element.textContent.trim()) return element.textContent.trim();
+    }
+    return '';
+})()"#;
+
+/// isBrowserContextLost, plus chromiumoxide's errors for a dead DevTools connection:
+/// "channel" once its handler is gone, and CDP or 60 s deadline timeouts, which a hung
+/// connection also produces (Go keeps the browser on a deadline; a fresh one is cheap).
+fn is_browser_context_lost(msg: &str) -> bool {
+    ["-32000", "Cannot find context with specified id", "target closed", "channel", "Request timed out", "context deadline exceeded"].iter().any(|s| msg.contains(s))
+}
+
+fn cdp(e: impl std::fmt::Display) -> PriceError {
+    PriceError::other(e.to_string())
+}
+
+/// chromedp's DefaultExecAllocatorOptions (chromiumoxide adds the rest of them by
+/// default); --no-sandbox only as root, like chromedp.
+async fn launch() -> Result<Browser, PriceError> {
+    // chromiumoxide ignores certificate errors by default; chromedp does not.
+    let mut builder = BrowserConfig::builder().respect_https_errors();
+    if running_as_root() {
+        builder = builder.no_sandbox();
+    }
+    let config = builder.build().map_err(|e| PriceError::other(format!("starting TCGPlayer browser: {e}")))?;
+    let (browser, mut handler) = Browser::launch(config).await.map_err(|e| PriceError::other(format!("starting TCGPlayer browser: {e}")))?;
+    tokio::spawn(async move { while handler.next().await.is_some() {} });
+    Ok(browser)
+}
+
+fn running_as_root() -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::metadata("/proc/self").is_ok_and(|m| m.uid() == 0)
+    }
+    #[cfg(not(unix))]
+    false
+}
+
+impl TcgPlayer {
+    /// ScrapeContext. The work runs in its own task so a cancelled caller cannot leak
+    /// the tab: the task always closes it and holds the slot until then.
+    pub async fn scrape(&'static self, card: &Card) -> Result<f64, PriceError> {
+        let product = tcgplayer_product(&card.game).map_err(PriceError::other)?;
+        let card = card.clone();
+        // The permit is taken in the caller's future, so a caller that times out while
+        // queued leaves the queue; the spawned task then holds it until cleanup.
+        let slot = self.slots.acquire().await.expect("semaphore is never closed");
+        tokio::spawn(async move {
+            let _slot = slot;
+            self.scrape_owned(product, &card).await
+        }).await.unwrap_or_else(|e| Err(PriceError::other(e.to_string())))
+    }
+
+    async fn retire(&self) {
+        if let Some(mut b) = self.browser.lock().await.take() {
+            let _ = b.close().await;
+        }
+    }
+
+    async fn scrape_owned(&self, product: &str, card: &Card) -> Result<f64, PriceError> {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+        let page = tokio::time::timeout_at(deadline, async {
+            let mut browser = self.browser.lock().await;
+            if browser.is_none() {
+                *browser = Some(launch().await?);
+            }
+            browser.as_ref().expect("launched").new_page("about:blank").await.map_err(cdp)
+        })
+        .await
+        .unwrap_or_else(|_| Err(PriceError::deadline()));
+        let res = match page {
+            Ok(page) => {
+                let res = tokio::time::timeout_at(deadline, scrape_market_price(&page, product, card)).await.unwrap_or_else(|_| Err(PriceError::deadline()));
+                if page.close().await.is_err() {
+                    // The tab may still be open: retire the browser, keep a price already read.
+                    self.retire().await;
+                }
+                res
+            }
+            Err(e) => Err(e),
+        };
+        let text = match res {
+            Ok(t) => t,
+            Err(e) => {
+                if is_browser_context_lost(&e.msg) {
+                    // The shared browser died (crash, OOM, target loss): start a fresh one next time.
+                    self.retire().await;
+                }
+                return Err(e);
+            }
+        };
+        let price = parse_price(&text).map_err(|e| PriceError::other(format!("tcgplayer: {e}")))?;
+        if price <= 0.0 {
+            return Err(PriceError::other(format!("tcgplayer: no market price for {:?}", card.name)));
+        }
+        Ok(price)
+    }
+}
+
+async fn scrape_market_price(page: &Page, product: &str, card: &Card) -> Result<String, PriceError> {
+    let mut last_err = None;
+    for query in tcgplayer_queries(card) {
+        let target = format!("https://www.tcgplayer.com/search/{product}/product?q={}", query_escape(&query));
+        page.goto(target).await.map_err(cdp)?;
+        if let Err(e) = poll(page).await {
+            last_err = Some(e);
+            continue;
+        }
+        match page.evaluate(TCG_PRICE_EXPRESSION).await.map_err(cdp).and_then(|v| v.into_value::<String>().map_err(cdp)) {
+            Ok(price) if !price.trim().is_empty() => return Ok(price),
+            Ok(_) => {}
+            Err(e) => last_err = Some(e),
+        }
+    }
+    let last = last_err.map(|e| e.msg).unwrap_or_else(|| "no search query".into());
+    Err(PriceError::other(format!("tcgplayer: no market price element for {:?}: {last}", card.name)))
+}
+
+/// chromedp.Poll with WithPollingTimeout(12s).
+async fn poll(page: &Page) -> Result<(), PriceError> {
+    let wait = async {
+        loop {
+            if page.evaluate(TCG_POLL_EXPRESSION).await.map_err(cdp)?.into_value::<bool>().map_err(cdp)? {
+                return Ok(());
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(12), wait).await.unwrap_or_else(|_| Err(PriceError::other("waiting for function failed: timeout")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,15 +495,115 @@ mod tests {
     }
 
     #[test]
-    fn fetch_error_joins_like_go() {
-        let c = Card { name: "X".into(), game: "alpha_clash".into(), ..Default::default() };
-        assert_eq!(fetch_error(&c), "unsupported game for Cardmarket scrape: alpha_clash\nunsupported game for TCGplayer scrape: alpha_clash");
-    }
-
-    #[test]
     fn condition_multipliers() {
         assert_eq!(apply_condition_multiplier(10.0, "LP", None), 9.0);
         assert_eq!(apply_condition_multiplier(10.0, "XX", None), 10.0);
         assert_eq!(apply_condition_multiplier(10.0, "NM", Some(&[("NM", 2.0)])), 20.0);
+    }
+    async fn cardmarket_server(handler: axum::routing::MethodRouter) -> Cardmarket {
+        let base = crate::prices::api::tests::serve(axum::Router::new().fallback(handler)).await;
+        Cardmarket::new(&base)
+    }
+
+    fn card() -> Card {
+        Card { name: "Card".into(), set: "Set".into(), game: "pokemon".into(), ..Default::default() }
+    }
+
+    #[tokio::test]
+    async fn cardmarket_parses_the_price_fixture() {
+        let html = r#"<html><body><div class="price-container"><span class="color-primary">1.234,56 €</span></div></body></html>"#;
+        let s = cardmarket_server(axum::routing::get(move || async move { axum::response::Html(html) })).await;
+        assert_eq!(s.scrape(&card()).await.unwrap(), 1234.56);
+        let s = cardmarket_server(axum::routing::get(|| async { axum::response::Html("<html></html>") })).await;
+        assert_eq!(s.scrape(&card()).await.unwrap_err().msg, "price element not found for \"Card\"");
+    }
+
+    #[tokio::test]
+    async fn cardmarket_forbidden_opens_circuit_breaker() {
+        use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+        let n = Arc::new(AtomicUsize::new(0));
+        let n2 = n.clone();
+        let s = cardmarket_server(axum::routing::get(move || {
+            n2.fetch_add(1, Ordering::SeqCst);
+            async { (axum::http::StatusCode::FORBIDDEN, "forbidden") }
+        }))
+        .await;
+        for want in ["price source blocked: Cardmarket returned HTTP 403", "price source blocked: Cardmarket temporarily paused after HTTP 403"] {
+            let err = s.scrape_with_retry(&card(), 0).await.unwrap_err();
+            assert_eq!((err.kind, err.msg.as_str()), (Kind::Blocked, want));
+        }
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn cardmarket_429_without_retries_left_fails() {
+        let s = cardmarket_server(axum::routing::get(|| async { (axum::http::StatusCode::TOO_MANY_REQUESTS, "slow down") })).await;
+        assert_eq!(s.scrape_with_retry(&card(), 0).await.unwrap_err().msg, "Too Many Requests");
+    }
+
+    #[tokio::test]
+    async fn cardmarket_scrape_stops_waiting_when_cancelled() {
+        let (started_tx, started_rx) = tokio::sync::oneshot::channel::<()>();
+        let started = Mutex::new(Some(started_tx));
+        let started = std::sync::Arc::new(started);
+        let s = cardmarket_server(axum::routing::get(move || {
+            if let Some(tx) = started.lock().unwrap().take() {
+                let _ = tx.send(());
+            }
+            std::future::pending::<&'static str>()
+        }))
+        .await;
+        let task = tokio::spawn(async move { s.scrape(&card()).await });
+        tokio::time::timeout(Duration::from_secs(1), started_rx).await.expect("Cardmarket request did not start").unwrap();
+        task.abort(); // context cancellation: dropping the future stops the request
+        let err = tokio::time::timeout(Duration::from_secs(1), task).await.expect("scrape did not stop after cancellation").unwrap_err();
+        assert!(err.is_cancelled());
+    }
+
+    #[test]
+    fn browser_context_lost() {
+        assert!(is_browser_context_lost("Cannot find context with specified id (-32000)"));
+        assert!(!is_browser_context_lost("waiting for function failed: timeout"));
+        assert!(is_browser_context_lost("Request timed out."));
+    }
+    /// Live check against the real sites (needs Chromium):
+    /// cargo test -- --ignored --nocapture live_scraper
+    #[tokio::test]
+    #[ignore]
+    async fn live_scraper() {
+        let c = Card { name: "Roronoa Zoro".into(), set: "Romance Dawn".into(), set_code: "OP01".into(), collector_number: "OP01-001".into(), game: "one_piece".into(), ..Default::default() };
+        let res = fetch(&c, None).await;
+        eprintln!("RUST RESULT {res:?}");
+        assert!(res.is_ok_and(|(usd, eur)| usd > 0.0 || eur > 0.0), "no source returned a price");
+    }
+    #[tokio::test]
+    async fn cardmarket_rechecks_block_after_waiting_for_its_slot() {
+        use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+        let n = Arc::new(AtomicUsize::new(0));
+        let n2 = n.clone();
+        let mut s = cardmarket_server(axum::routing::get(move || {
+            n2.fetch_add(1, Ordering::SeqCst);
+            async { "" }
+        }))
+        .await;
+        s.throttle = true; // the only test that uses the shared CM_SCHEDULE slot
+        let slot = Instant::now() + Duration::from_millis(400);
+        *CM_SCHEDULE.lock().await = Some(slot);
+        let s = Arc::new(s);
+        let s2 = s.clone();
+        let task = tokio::spawn(async move { s2.scrape(&card()).await });
+        tokio::time::sleep(Duration::from_millis(100)).await; // past the first check, waiting for the slot
+        *s.blocked_until.lock().unwrap() = Some(Instant::now() + Duration::from_secs(60));
+        assert_eq!(task.await.unwrap().unwrap_err().kind, Kind::Blocked);
+        assert_eq!(n.load(Ordering::SeqCst), 0, "a blocked scrape must not send");
+        assert_eq!(*CM_SCHEDULE.lock().await, Some(slot), "a blocked scrape must not advance the slot");
+    }
+
+    #[test]
+    fn fetch_joins_cancellation_first() {
+        let errs = [PriceError::new(Kind::Blocked, "b"), PriceError::deadline()];
+        let err = join_errors(&errs);
+        assert_eq!(join_errors(&[PriceError::new(Kind::Blocked, "b"), PriceError::other("x")]).kind, Kind::Blocked);
+        assert_eq!((err.kind, err.msg.as_str()), (Kind::Cancelled, "b\ncontext deadline exceeded"));
     }
 }

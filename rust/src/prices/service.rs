@@ -121,7 +121,7 @@ impl PriceService {
         let mut quote = Quote::default();
         let mut errs: Vec<PriceError> = Vec::new();
         for client in clients {
-            let res = tokio::time::timeout_at(deadline, client.fetch(card)).await.unwrap_or_else(|_| Err(PriceError::deadline()));
+            let res = client.fetch_until(card, deadline).await;
             let (usd, eur) = match res {
                 Ok(v) => v,
                 Err(e) => {
