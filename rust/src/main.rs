@@ -1,5 +1,6 @@
 mod config;
 mod csrf;
+mod gotmpl;
 mod securecookie;
 mod log;
 mod web;
