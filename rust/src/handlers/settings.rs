@@ -253,8 +253,8 @@ pub async fn delete_account(State(app): State<App>, req: Request) -> Response {
         }
     }
     // Photos are only moved aside: a failed commit puts them back.
-    let photos = photos::dir();
-    let moved = match photos::trash_user(&photos, &uid) {
+    let photos = crate::service::photos::global();
+    let restore_photos = match photos.trash_user(&uid) {
         Ok(m) => m,
         Err(e) => {
             crate::log::error("Failed to set photos aside for account deletion", &[("user_id", &uid), ("error", &e)]);
@@ -262,11 +262,11 @@ pub async fn delete_account(State(app): State<App>, req: Request) -> Response {
         }
     };
     if let Err(e) = tx.commit().await {
-        photos::restore(&moved);
+        restore_photos();
         crate::log::error("Failed to commit account deletion", &[("error", &e.to_string())]);
         return internal();
     }
-    if let Err(e) = photos::erase_user(&photos, &uid) {
+    if let Err(e) = photos.erase_user(&uid) {
         crate::log::error("Failed to remove photos of a deleted account", &[("user_id", &uid), ("error", &e)]);
     }
     let mut s = a::read_session(&app, &parts.headers).ok().flatten().unwrap_or_default();
@@ -275,102 +275,6 @@ pub async fn delete_account(State(app): State<App>, req: Request) -> Response {
     a::save_session(res.headers_mut(), &app, &s, -1, false);
     res.headers_mut().insert("hx-redirect", HeaderValue::from_static("/auth"));
     res
-}
-
-/// The parts of service.PhotoStore account deletion needs (TrashUser, EraseUser).
-/// shortcut: the in-process "erased" write fence of the Go store is not here; move this
-/// onto the shared Rust photo store once the portfolio port lands one.
-mod photos {
-    use std::path::{Path, PathBuf};
-
-    const ERASED_SUFFIX: &str = ".deleted";
-
-    /// PORTFOLIO_PHOTO_STORE (default data/card-photos); blank disables the store.
-    pub fn dir() -> Option<PathBuf> {
-        let d = std::env::var("PORTFOLIO_PHOTO_STORE").unwrap_or_else(|_| "data/card-photos".into());
-        let d = d.trim();
-        (!d.is_empty()).then(|| PathBuf::from(d))
-    }
-
-    fn valid(id: &str) -> bool {
-        (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-    }
-
-    pub fn restore(moved: &[(PathBuf, PathBuf)]) {
-        for (from, to) in moved {
-            let _ = std::fs::rename(to, from);
-        }
-    }
-
-    pub fn trash_user(dir: &Option<PathBuf>, uid: &str) -> Result<Vec<(PathBuf, PathBuf)>, String> {
-        let Some(dir) = dir else { return Ok(vec![]) };
-        if !valid(uid) {
-            return Err("photo store: invalid identifier".into());
-        }
-        let trash = dir.join("trash").join(uid);
-        let mut moved = Vec::new();
-        for kind in ["items", "staging"] {
-            let (from, to) = (dir.join(kind).join(uid), trash.join(kind));
-            if !from.exists() {
-                continue;
-            }
-            if let Err(e) = std::fs::create_dir_all(&trash).and_then(|_| std::fs::rename(&from, &to)) {
-                restore(&moved);
-                return Err(e.to_string());
-            }
-            moved.push((from, to));
-        }
-        Ok(moved)
-    }
-
-    fn remove_all(p: &Path) -> Result<(), String> {
-        match std::fs::remove_dir_all(p) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
-            _ => Ok(()),
-        }
-    }
-
-    pub fn erase_user(dir: &Option<PathBuf>, uid: &str) -> Result<(), String> {
-        let Some(dir) = dir else { return Ok(()) };
-        if !valid(uid) {
-            return Err("photo store: invalid identifier".into());
-        }
-        // Marked first: if removal fails now, the next start finishes it.
-        let trash = dir.join("trash").join(uid);
-        let marked = PathBuf::from(format!("{}{ERASED_SUFFIX}", trash.display()));
-        let mark = match std::fs::rename(&trash, &marked) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
-            _ => Ok(()),
-        };
-        let errs: Vec<String> = [mark, remove_all(&marked), remove_all(&trash), remove_all(&dir.join("items").join(uid)), remove_all(&dir.join("staging").join(uid))]
-            .into_iter()
-            .filter_map(Result::err)
-            .collect();
-        if errs.is_empty() { Ok(()) } else { Err(errs.join("\n")) }
-    }
-
-    #[cfg(test)]
-    mod tests {
-        use super::*;
-
-        #[test]
-        fn trash_restore_and_erase() {
-            let root = std::env::temp_dir().join(format!("rcard-photos-{}", std::process::id()));
-            let dir = Some(root.clone());
-            std::fs::create_dir_all(root.join("items/u1")).unwrap();
-            std::fs::write(root.join("items/u1/a.jpg"), b"x").unwrap();
-            let moved = trash_user(&dir, "u1").unwrap();
-            assert!(root.join("trash/u1/items/a.jpg").exists() && !root.join("items/u1").exists());
-            restore(&moved);
-            assert!(root.join("items/u1/a.jpg").exists());
-            trash_user(&dir, "u1").unwrap();
-            erase_user(&dir, "u1").unwrap();
-            assert!(!root.join("trash/u1").exists() && !root.join("trash/u1.deleted").exists());
-            assert!(trash_user(&dir, "../x").is_err());
-            assert!(trash_user(&None, "../x").unwrap().is_empty());
-            let _ = std::fs::remove_dir_all(root);
-        }
-    }
 }
 
 /// Test helper: calls a handler directly as a signed-in user (no DB, no CSRF layer).
