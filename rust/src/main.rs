@@ -70,9 +70,16 @@ async fn main() {
     let templates = gotmpl::Templates::load_dir("templates").unwrap_or_else(|e| fatal("Failed to parse templates", &e.to_string()));
     scan::init(true);
     let state = std::sync::Arc::new(app::Inner::new(cfg.clone(), Some(db.clone()), templates, build_version("static"), "static".into()));
-    match scan::cards::reload(&db).await {
-        Ok(n) => log::info("Database: Loaded cards into cache", &[("count", &n.to_string())]),
-        Err(e) => log::error("Database: Failed to load cards cache", &[("error", &e.to_string())]),
+    // Warm the card cache in the background so the server answers right away; a scan that
+    // arrives first waits on the same reload lock instead of seeing an empty cache.
+    {
+        let pool = db.clone();
+        tokio::spawn(async move {
+            match scan::cards::reload(&pool).await {
+                Ok(n) => log::info("Database: Loaded cards into cache", &[("count", &n.to_string())]),
+                Err(e) => log::error("Database: Failed to load cards cache", &[("error", &e.to_string())]),
+            }
+        });
     }
 
     let mut supervisor = workers::Supervisor::new();
