@@ -22,7 +22,7 @@
       <rect x="140" y="306" width="138" height="40" rx="20" fill="#23232e" stroke="#454350"/>
       <text x="209" y="332" text-anchor="middle">EUR · USD</text>
       <rect x="290" y="306" width="148" height="40" rx="20" fill="#23232e" stroke="#454350"/>
-      <text x="364" y="332" text-anchor="middle">Go + HTMX</text>
+      <text x="364" y="332" text-anchor="middle">Rust + HTMX</text>
     </g>
   </g>
 
