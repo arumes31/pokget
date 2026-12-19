@@ -9,6 +9,16 @@ use crate::{handlers::pages::path_escape, models::Card};
 
 pub const UNAVAILABLE: &str = "price scraper unavailable: the TCGplayer and Cardmarket scrapers are not ported to the Rust build";
 
+/// ScraperPriceClient.FetchPriceContext without the scrapers: the same WARN line and
+/// the same errors.Join(cardmarket, tcgplayer) text Go produces for unsupported games;
+/// supported games get [`UNAVAILABLE`] where Go would report a network error.
+pub fn fetch_error(card: &Card) -> String {
+    let tcg = tcgplayer_product(&card.game).err().unwrap_or_else(|| UNAVAILABLE.to_string());
+    crate::log::warn("Scraper: TCGPlayer scrape failed", &[("card", &card.name), ("error", &tcg)]);
+    let cm = cardmarket_game_segment(&card.game).err().unwrap_or_else(|| UNAVAILABLE.to_string());
+    format!("{cm}\n{tcg}")
+}
+
 /// parseCardmarketPrice: German locale ("1.234,56 €").
 pub fn parse_cardmarket_price(text: &str) -> Result<f64, String> {
     let mut cleaned: String = text.chars().filter(|r| r.is_ascii_digit() || *r == '.' || *r == ',').collect();
@@ -135,6 +145,12 @@ mod tests {
         assert_eq!(tcgplayer_queries(&c), vec!["Charizard BS 4", "Charizard BS", "Charizard"]);
         assert_eq!(tcgplayer_queries(&Card { name: "Charizard".into(), ..Default::default() }), vec!["Charizard"]);
         assert!(tcgplayer_queries(&Card::default()).is_empty());
+    }
+
+    #[test]
+    fn fetch_error_joins_like_go() {
+        let c = Card { name: "X".into(), game: "alpha_clash".into(), ..Default::default() };
+        assert_eq!(fetch_error(&c), "unsupported game for Cardmarket scrape: alpha_clash\nunsupported game for TCGplayer scrape: alpha_clash");
     }
 
     #[test]
