@@ -15,7 +15,11 @@ use axum::{
 };
 
 pub mod auth;
+pub mod errors;
 pub mod pages;
+pub mod settings;
+pub mod sharing;
+pub mod wantlist;
 
 /// Go's rank table (service.Ranks).
 pub const RANKS: &[(&str, i64)] = &[
