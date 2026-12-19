@@ -82,6 +82,12 @@ async fn main() {
     let mut supervisor = workers::Supervisor::new();
     let worker_cancel = tokio_util::sync::CancellationToken::new();
     {
+        let stop = worker_cancel.clone();
+        supervisor.spawn(move |_| async move {
+            tokio::select! { _ = service::llm::shared().auto_setup() => {}, _ = stop.cancelled() => {} }
+        });
+    }
+    {
         let (app, stop) = (state.clone(), worker_cancel.clone());
         supervisor.spawn(move |_| worker::run_price_workers(app, stop));
     }
@@ -90,8 +96,9 @@ async fn main() {
         let reload: catalog::worker::Callback = std::sync::Arc::new(move || {
             let pool = pool.clone();
             tokio::spawn(async move {
-                if let Err(e) = scan::cards::reload(&pool).await {
-                    log::error("Database: Failed to load cards cache", &[("error", &e.to_string())]);
+                match scan::cards::reload(&pool).await {
+                    Ok(n) => log::info("Worker: Successfully reloaded cache", &[("source", "catalog"), ("count", &n.to_string())]),
+                    Err(e) => log::error("Worker: Failed to reload cards cache", &[("source", "catalog"), ("error", &e.to_string())]),
                 }
             });
         });

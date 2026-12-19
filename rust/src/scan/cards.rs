@@ -6,6 +6,8 @@ use sqlx::{PgPool, Row};
 use std::sync::{Arc, RwLock};
 
 static CACHE: RwLock<Option<Arc<Vec<Card>>>> = RwLock::new(None);
+/// Bumped on every reload so derived caches (set totals) know to rebuild.
+pub static GENERATION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static RELOAD: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 const QUERY: &str = "SELECT id::text, name, set_name, COALESCE(price_usd, 0)::numeric, COALESCE(price_eur, 0)::numeric,
@@ -58,6 +60,7 @@ pub async fn reload(db: &PgPool) -> Result<usize, sqlx::Error> {
     }
     let n = all.len();
     *CACHE.write().unwrap() = Some(Arc::new(all));
+    GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     crate::log::info("Database: Reloaded cards into cache", &[("count", &n.to_string())]);
     Ok(n)
 }

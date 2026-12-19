@@ -175,23 +175,39 @@ pub fn multiplier_json(raw: &str) -> (String, Option<String>) {
     (serde_json::to_string(&m).unwrap_or_default(), warn)
 }
 
-/// Set totals cache (Handler.setTotals). shortcut: built from the cards table once,
-/// the Rust port has no in-memory card cache yet; reset it when the cache reload lands.
-static SET_TOTALS: RwLock<Option<HashMap<String, i64>>> = RwLock::new(None);
+/// Set totals (Handler.cardTotalsBySet): counted from the card cache snapshot and
+/// kept until the cache reloads (GENERATION changes), like Go resetting setTotals.
+static SET_TOTALS: RwLock<Option<(usize, HashMap<String, i64>)>> = RwLock::new(None);
 
 async fn card_totals_by_set(db: &PgPool) -> HashMap<String, i64> {
-    if let Some(t) = SET_TOTALS.read().unwrap().as_ref() {
+    // Read the generation first: a reload racing this call then forces a rebuild next time.
+    let key = crate::scan::cards::GENERATION.load(std::sync::atomic::Ordering::SeqCst);
+    let cards = crate::scan::cards::snapshot(Some(db)).await;
+    if let Some((k, t)) = SET_TOTALS.read().unwrap().as_ref()
+        && *k == key
+    {
         return t.clone();
     }
-    let totals: HashMap<String, i64> = match sqlx::query_as::<_, (Option<String>, i64)>("SELECT set_name, COUNT(*) FROM cards GROUP BY set_name").fetch_all(db).await {
+    let mut totals: HashMap<String, i64> = HashMap::new();
+    for c in cards.iter().filter(|c| !c.set.is_empty()) {
+        *totals.entry(c.set.clone()).or_default() += 1;
+    }
+    if totals.is_empty() {
+        totals = query_card_totals(db).await;
+    }
+    *SET_TOTALS.write().unwrap() = Some((key, totals.clone()));
+    totals
+}
+
+/// queryCardTotals: used when the cache is empty.
+async fn query_card_totals(db: &PgPool) -> HashMap<String, i64> {
+    match sqlx::query_as::<_, (Option<String>, i64)>("SELECT set_name, COUNT(*) FROM cards GROUP BY set_name").fetch_all(db).await {
         Ok(rows) => rows.into_iter().filter_map(|(n, c)| n.filter(|n| !n.is_empty() && c > 0).map(|n| (n, c))).collect(),
         Err(e) => {
             log::warn("Failed to query card totals per set", &[("error", &e.to_string())]);
             HashMap::new()
         }
-    };
-    *SET_TOTALS.write().unwrap() = Some(totals.clone());
-    totals
+    }
 }
 
 #[derive(Debug, PartialEq)]

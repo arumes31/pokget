@@ -97,7 +97,8 @@ impl PortfolioItem {
             .set("GradingCompany", self.grading_company.as_str())
             .set("Notes", self.notes.as_str())
             .set("IsPublic", self.is_public)
-            .set("CustomPrice", self.custom_price)
+            // Go *float64: a non-nil pointer is truthy even at 0; templates only test it.
+            .set("CustomPrice", self.custom_price.is_some())
             .set("GetCustomPrice", self.get_custom_price())
             .set("Language", self.language.as_str())
             .set("CreatedAt", self.created_at.as_str())
