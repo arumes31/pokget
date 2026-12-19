@@ -138,9 +138,15 @@ pub async fn protect(State(c): State<Csrf>, req: Request, next: Next) -> Respons
             (t.to_vec(), Some(value))
         }
     };
+    // gorilla/csrf sets its cookie before the handler runs, so it comes first.
     let finish = |mut res: Response, new_cookie: Option<String>| {
         if let Some(v) = new_cookie {
+            let later: Vec<HeaderValue> = res.headers().get_all(header::SET_COOKIE).iter().cloned().collect();
+            res.headers_mut().remove(header::SET_COOKIE);
             set_cookie(res.headers_mut(), &GoCookie { name: COOKIE, value: &v, max_age: Some(MAX_AGE), http_only: true, secure: c.secure, same_site: Some("Lax"), ..Default::default() });
+            for h in later {
+                res.headers_mut().append(header::SET_COOKIE, h);
+            }
         }
         res
     };

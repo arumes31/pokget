@@ -12,6 +12,6 @@ content-security-policy = "default-src 'self'; script-src 'self' 'unsafe-inline'
 content-type = "text/plain; charset=utf-8"
 permissions-policy = "camera=(self), microphone=(), geolocation=()"
 referrer-policy = "strict-origin-when-cross-origin"
-set-cookie = "session=[..]; Path=/; Expires=Thu, 01 Jan 1970 [..] GMT; Max-Age=0; Secure; SameSite=None"
+set-cookie = "session=[..]; Path=/; Expires=[..]; Max-Age=0; Secure; SameSite=None"
 x-content-type-options = "nosniff"
 x-frame-options = "DENY"

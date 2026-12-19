@@ -25,7 +25,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Rcard">
     <meta name="theme-color" content="#050505">
-    <meta name="csrf-token" content="[..]&#43;[..]&#43;[..]==">
+    <meta name="csrf-token" content="[..]">
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
@@ -89,7 +89,7 @@
           isPwaInstalled: window.matchMedia('(display-mode: standalone)').matches
       }" @beforeinstallprompt.window="$event.preventDefault(); deferredPrompt = $event"
     hx-history="false"
-    hx-headers='{"X-CSRF-Token": "[..]&#43;[..]&#43;[..]=="}'
+    hx-headers='{"X-CSRF-Token": "[..]"}'
     @open-edit-modal.window="showEditModal = true; editItemId = $event.detail.id; editNotes = $event.detail.notes; editCustomPrice = $event.detail.price; editGrade = $event.detail.grade; editIsPublic = $event.detail.isPublic; editBinderId = $event.detail.binderId; editCurrencySymbol = ''; editBinders = []; editTrigger = $event.detail.trigger; $nextTick(() => requestAnimationFrame(() => { if (showEditModal &amp;&amp; !editReady) $refs.editCancel.focus(); })); refreshEditorMetadata()"
     @rcard-view-change.window="activeTab = $event.detail.view; moreOpen = false"
     @rcard-scanner-state.window="scannerLoaded = $event.detail.loaded"

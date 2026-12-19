@@ -1,11 +1,12 @@
-use crate::routes::{AppState, router, version_manifest_icons};
+use crate::routes::{router, version_manifest_icons};
 use axum::{body::Body, http::{Request, StatusCode}};
 use http_body_util::BodyExt;
 use serde_json::json;
 use tower::ServiceExt;
 
 fn app(db: Option<sqlx::PgPool>) -> axum::Router {
-    router(AppState { db, build_version: "42".into(), static_dir: "../static".into() })
+    let templates = crate::gotmpl::Templates::load_dir("../templates").unwrap();
+    router(std::sync::Arc::new(crate::app::Inner::new(crate::config::Config::for_test(), db, templates, "42".into(), "../static".into())))
 }
 
 async fn get(app: axum::Router, path: &str) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {

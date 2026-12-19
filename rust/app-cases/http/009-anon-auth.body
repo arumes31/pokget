@@ -190,7 +190,7 @@
         </div>
 
         <form id="login-panel" role="tabpanel" aria-labelledby="login-tab" x-show="mode === 'login'" hx-post="/auth/login" hx-target="#main-content" hx-sync="this:drop" hx-disabled-elt="find button[type='submit']" hx-request='{"timeout":30000}' data-auth-form aria-busy="false" class="auth-form">
-            <input type="hidden" name="gorilla.csrf.Token" value="[..]&#43;[..]&#43;[..]==">
+            <input type="hidden" name="gorilla.csrf.Token" value="[..]">
             <div data-i18n id="auth-error" role="alert" aria-live="assertive" tabindex="-1" class="auth-error"></div>
             <div class="auth-field">
  <input id="login-email" class="input" placeholder=" " type="email" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="username" enterkeyhint="next" name="email" required />
@@ -211,7 +211,7 @@
             <p data-i18n class="auth-switch">New collector? <button data-i18n type="button" @click="mode = 'register'; $nextTick(() => document.getElementById('register-email').focus())">Create account</button></p>
         </form>
         <form id="register-panel" role="tabpanel" aria-labelledby="register-tab" x-show="mode === 'register'" x-cloak hx-post="/auth/register" hx-target="#main-content" hx-sync="this:drop" hx-disabled-elt="find button[type='submit']" hx-request='{"timeout":30000}' data-auth-form aria-busy="false" class="auth-form">
-            <input type="hidden" name="gorilla.csrf.Token" value="[..]&#43;[..]&#43;[..]==">
+            <input type="hidden" name="gorilla.csrf.Token" value="[..]">
             <div data-i18n id="auth-register-error" role="alert" aria-live="assertive" tabindex="-1" class="auth-error"></div>
             <div class="auth-field">
  <input id="register-email" class="input" placeholder=" " type="email" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="email" enterkeyhint="next" name="email" required />

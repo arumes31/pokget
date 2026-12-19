@@ -5,5 +5,5 @@ export PGHOST=db PGUSER=harness PGPASSWORD=harness-only-password PGDATABASE=rcar
 rust-anything app record /work --http --inputs /harness/inputs.jsonl --no-traps \
   --ready "GET /health/ready" --ready-timeout 120 \
   --db-reset /harness/reset.sh --db-dump /harness/dump.sh --effects smtp \
-  --normalize 'csrf=[A-Za-z0-9+/_-]{60,}={0,2}' --normalize 'assetver=v=[0-9]{6,}' --normalize uuids --normalize timestamps \
+  --normalize 'csrf=([A-Za-z0-9+/_-]|&#43;){60,}={0,2}' --normalize 'assetver=v=[0-9]{6,}' --normalize 'httpdate=[A-Z][a-z]{2}, [0-9]{2} [A-Z][a-z]{2} [0-9]{4} ([0-9:]{8}|\[[.][.]\]) GMT' --normalize uuids --normalize timestamps \
   -- "${APP_CMD:-/harness/run-go.sh}"

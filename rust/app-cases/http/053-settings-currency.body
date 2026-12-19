@@ -56,7 +56,7 @@
         <p data-i18n class="text-sm text-zinc-500 dark:text-zinc-400 mb-6 leading-relaxed">Select your primary currency for market valuations and price display. This affects all portfolios and binders.</p>
 
         <form hx-post="/settings" hx-target="#settings-content" hx-swap="outerHTML" class="space-y-4">
-            <input type="hidden" name="gorilla.csrf.Token" value="[..]==">
+            <input type="hidden" name="gorilla.csrf.Token" value="[..]">
             <div class="currency-options">
                 <label class="relative cursor-pointer group">
                     <input type="radio" name="currency" value="EUR" class="peer sr-only" >
@@ -95,7 +95,7 @@
         <h3 data-i18n class="text-lg font-bold text-zinc-100 mb-2">Public vault</h3>
         <p data-i18n class="text-sm text-zinc-500 dark:text-zinc-400 mb-4">Share only portfolio cards you explicitly mark public.</p>
         <form hx-post="/settings/public-profile" hx-target="#settings-content" hx-swap="outerHTML" class="space-y-4">
-            <input type="hidden" name="gorilla.csrf.Token" value="[..]==">
+            <input type="hidden" name="gorilla.csrf.Token" value="[..]">
             <label data-i18n class="flex items-center gap-2.5 min-h-11 text-sm font-semibold text-zinc-700 dark:text-zinc-200 cursor-pointer">
                 <input type="checkbox" name="is_public_profile" value="true" 
                     class="w-5 h-5 accent-red-600">
@@ -111,7 +111,7 @@
         <p class="text-sm text-zinc-500 dark:text-zinc-400 mb-4 break-words"><span data-i18n>Signed in as</span> harness@example.test</p>
         <form hx-post="/settings/change-password" hx-swap="none" class="space-y-4"
             hx-on::response-error="this.querySelector('[role=alert]').textContent = event.detail.xhr.responseText">
-            <input type="hidden" name="gorilla.csrf.Token" value="[..]==">
+            <input type="hidden" name="gorilla.csrf.Token" value="[..]">
             <div>
                 <label data-i18n for="current-password" class="label">Current password</label>
                 <input id="current-password" type="password" name="current_password" autocomplete="current-password" required
@@ -140,7 +140,7 @@
         <form hx-post="/settings/delete-account" hx-swap="none" class="space-y-4"
             data-i18n-attrs="hx-confirm" hx-confirm="Delete your account and all of its data?"
             hx-on::response-error="this.querySelector('[role=alert]').textContent = event.detail.xhr.responseText">
-            <input type="hidden" name="gorilla.csrf.Token" value="[..]==">
+            <input type="hidden" name="gorilla.csrf.Token" value="[..]">
             <div>
                 <label data-i18n for="delete-password" class="label">Current password</label>
                 <input id="delete-password" type="password" name="current_password" autocomplete="current-password" required

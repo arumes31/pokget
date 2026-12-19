@@ -10,6 +10,7 @@ X-CSRF-Token = "eyKd1RBOsDflw1BuhttbrTANZw5fi5avE3eZoDzqANSpgYYrF2S2n21tnkkQVozh
 
 [response]
 status = 200
+literal = ["body"]
 optional_headers = []
 
 [response.headers]

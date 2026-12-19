@@ -110,3 +110,15 @@ mod tests {
         assert_eq!(line(Level::Warn, "x", &[("slug", ""), ("e", "a=b")], t), "time=2026-12-18T19:53:53.252Z level=WARN msg=x slug=\"\" e=\"a=b\"");
     }
 }
+
+pub fn error(msg: &str, attrs: &[(&str, &str)]) {
+    log(Level::Error, msg, attrs)
+}
+
+pub fn warn(msg: &str, attrs: &[(&str, &str)]) {
+    log(Level::Warn, msg, attrs)
+}
+
+pub fn info(msg: &str, attrs: &[(&str, &str)]) {
+    log(Level::Info, msg, attrs)
+}

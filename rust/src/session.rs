@@ -15,7 +15,7 @@ pub const COOKIE_NAME: &str = "session";
 /// gorilla/sessions default codec max age (30 days).
 const MAX_AGE_SECS: i64 = 86400 * 30;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Session {
     pub user_id: String,
     pub version: i64,

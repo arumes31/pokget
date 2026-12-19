@@ -14,11 +14,11 @@
     <link rel="icon" type="image/png" href="/static/img/favicon-32.png?[..]">
     <link rel="stylesheet" href="/static/css/styles.css?[..]">
     <meta name="theme-color" content="#050505">
-    <meta name="csrf-token" content="[..]==">
+    <meta name="csrf-token" content="[..]">
 </head>
 
 <body class="min-h-dvh overflow-x-hidden"
-    hx-headers='{"X-CSRF-Token": "[..]=="}'>
+    hx-headers='{"X-CSRF-Token": "[..]"}'>
     <header class="app-header"
         style="padding-top: env(safe-area-inset-top)">
         <div class="flex items-center justify-between px-4 h-16 w-full max-w-6xl mx-auto">
@@ -103,7 +103,7 @@
             <form hx-post="/errors/submit" hx-swap="none" @htmx:before-request="submitError = ''"
                 @htmx:after-request="if ($event.detail.successful) { showSubmitErrorModal = false; const reportsURL = window.location.pathname === '/errors' ? window.location.pathname + window.location.search : '/errors'; htmx.ajax('GET', reportsURL, { target: '#main-content', source: document.body }); $nextTick(() => $refs.submitErrorTrigger?.focus()) } else { submitError = $event.detail.xhr.responseText.trim() || 'Unable to submit misprint' }"
                 class="mt-5 space-y-4">
-                <input type="hidden" name="gorilla.csrf.Token" value="[..]==">
+                <input type="hidden" name="gorilla.csrf.Token" value="[..]">
                 <p data-i18n x-show="submitError" x-text="submitError" role="alert" aria-live="assertive"
                     class="rounded-xl bg-red-950/70 border border-red-500/40 px-3.5 py-3 text-sm font-medium text-red-200 shadow-[0_0_12px_rgba(239,68,68,0.2)]"></p>
                 <div>

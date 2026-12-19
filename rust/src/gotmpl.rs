@@ -948,8 +948,9 @@ impl Templates {
             let toks = lex(src).map_err(|e| Error(format!("{name}: {e}")))?;
             let mut p = Parser { toks, pos: 0, state: Html::Text, defines: HashMap::new() };
             let (nodes, _) = p.nodes().map_err(|e| Error(format!("{name}: {e}")))?;
-            defs.extend(p.defines);
+            // A file whose body is only whitespace may be replaced by a define of the same name.
             defs.insert(name.clone(), nodes);
+            defs.extend(p.defines);
         }
         Ok(Templates { defs })
     }

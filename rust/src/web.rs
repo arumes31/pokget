@@ -40,11 +40,15 @@ pub async fn security_headers(req: Request, next: Next) -> Response {
     res
 }
 
-pub async fn request_log(req: Request, next: Next) -> Response {
+/// LoggingMiddleware plus auth.ProxyMiddleware: Go's proxy layer rewrites r.RemoteAddr
+/// in place, so the request log already shows the resolved client address.
+pub async fn request_log(axum::extract::State(app): axum::extract::State<crate::app::App>, mut req: Request, next: Next) -> Response {
     let start = Instant::now();
     let method = req.method().to_string();
     let path = req.uri().path().to_string();
-    let ip = req.extensions().get::<ConnectInfo<SocketAddr>>().map(|c| c.0.to_string()).unwrap_or_default();
+    let peer = req.extensions().get::<ConnectInfo<SocketAddr>>().map(|c| c.0).map(|a| (a.ip().to_string(), a.to_string())).unwrap_or_default();
+    let ip = app.proxy.resolve(&peer.0, req.headers()).unwrap_or(peer.1);
+    req.extensions_mut().insert(crate::auth::ClientAddr(ip.clone()));
     let res = next.run(req).await;
     let status = res.status().as_u16().to_string();
     log(Level::Info, "HTTP Request", &[("method", &method), ("path", &path), ("status", &status), ("duration", &go_duration(start.elapsed())), ("ip", &ip)]);
@@ -84,7 +88,7 @@ pub fn set_cookie(headers: &mut axum::http::HeaderMap, c: &GoCookie) {
             let exp = chrono::Utc::now() + chrono::Duration::seconds(n);
             s.push_str(&format!("; Expires={}; Max-Age={n}", exp.format("%a, %d %b %Y %H:%M:%S GMT")));
         }
-        Some(_) => s.push_str("; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0"),
+        Some(_) => s.push_str("; Expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0"),
         None => {}
     }
     if c.http_only {

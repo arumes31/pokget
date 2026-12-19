@@ -34,6 +34,25 @@ fn or<T: FromStr>(name: &str, default: T) -> Result<T, String> {
 }
 
 impl Config {
+    #[cfg(test)]
+    pub fn for_test() -> Self {
+        Config {
+            app_port: "0".into(),
+            debug: false,
+            log_format: "text".into(),
+            secure_cookies: false,
+            write_timeout: 30,
+            db_host: String::new(),
+            db_port: String::new(),
+            db_user: String::new(),
+            db_password: String::new(),
+            db_name: String::new(),
+            db_sslmode: "disable".into(),
+            migrations_path: String::new(),
+            session_key: "test-session-key-test-session-key-0001".into(),
+        }
+    }
+
     pub fn load() -> Result<Self, String> {
         Ok(Config {
             app_port: or("APP_PORT", "18066".to_string())?,

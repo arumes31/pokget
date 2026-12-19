@@ -7,6 +7,7 @@ Cookie = "session=MTc5NzY0MzcwMnxRcGthWXpacmRCR2JkbUtnX2diYWFOSXU4WjBtelhNZ3RDRX
 
 [response]
 status = 200
+literal = ["body"]
 optional_headers = []
 
 [response.headers]

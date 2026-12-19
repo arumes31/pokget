@@ -4,35 +4,95 @@ use axum::{
     extract::{Request, State},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
+use crate::app::App;
 use serde_json::Value;
-use sqlx::PgPool;
 use std::time::Duration;
 use tower::ServiceExt;
 use tower_http::services::{ServeDir, ServeFile};
 
-#[derive(Clone)]
-pub struct AppState {
-    pub db: Option<PgPool>,
-    pub build_version: String,
-    pub static_dir: String,
-}
+/// cmd/rcard buildRouter: the same routes, middleware order and 404/405 answers.
+pub fn router(app: App) -> Router {
+    use crate::{auth as a, csrf, handlers as h};
+    use axum::middleware::{from_fn, from_fn_with_state as with};
+    let csrf_layer = || with(app.csrf.clone(), csrf::protect);
+    let np = || h::not_ported;
 
-pub fn router(state: AppState) -> Router {
+    // Public web routes (CSRF + 1 MB forms).
+    let public = Router::new()
+        .route("/", get(h::pages::index).route_layer(with(app.clone(), a::require_user)))
+        .route("/auth", get(h::auth::auth_page))
+        .route("/auth/register", post(h::auth::register).route_layer(with(app.clone(), a::auth_rate_limit)))
+        .route("/auth/login", post(h::auth::login))
+        .route("/auth/resend", post(h::auth::resend).route_layer(with(app.clone(), a::auth_rate_limit)))
+        .route("/auth/confirm", get(h::auth::confirm_page).merge(post(h::auth::confirm).route_layer(with(app.clone(), a::auth_rate_limit))))
+        .route("/auth/logout", post(h::auth::logout))
+        .route("/vault/{slug}", get(np()))
+        .route("/errors", get(np()))
+        .route("/portfolio/editor-metadata", get(np()).route_layer(with(app.clone(), a::require_api_user)));
+
+    let admin = Router::new().route("/api/admin/refresh-cache", post(np())).route_layer(with(app.clone(), a::require_admin));
+
+    let protected = Router::new()
+        .route("/dashboard", get(np()))
+        .route("/centering", get(np()))
+        .route("/binders", get(np()))
+        .route("/binders/create", post(np()))
+        .route("/binders/auto-name", post(np()).route_layer(with(app.clone(), a::scan_rate_limit)))
+        .route("/binders/{id}", get(np()))
+        .route("/trade", get(np()))
+        .route("/settings", get(np()).post(np()))
+        .route("/settings/change-password", post(np()))
+        .route("/settings/public-profile", post(np()))
+        .route("/settings/delete-account", post(np()))
+        .route("/portfolio/add", post(np()))
+        .route("/portfolio/export", get(np()))
+        .route("/portfolio/{id}", get(np()))
+        .route("/portfolio/{id}/photo", get(np()))
+        .route("/portfolio/edit", post(np()))
+        .route("/portfolio/delete", post(np()).delete(np()))
+        .route("/portfolio/binder", post(np()))
+        .route("/portfolio/toggle-visibility", post(np()))
+        .route("/wantlist", get(np()))
+        .route("/wantlist/add", post(np()))
+        .route("/wantlist/edit", post(np()))
+        .route("/wantlist/delete", post(np()).delete(np()))
+        .route("/errors/submit", post(np()))
+        .route("/api/gamification/heartbeat", post(np()))
+        .route("/api/portfolio/add", post(np()))
+        .merge(admin)
+        .route_layer(from_fn(h::canonical_redirect))
+        .route_layer(with(app.clone(), a::require_user));
+
+    let web = public.merge(protected).route_layer(csrf_layer());
+
+    // Scan and price APIs: 401 instead of a redirect, scan limits, then CSRF.
+    let scan = Router::new()
+        .route("/api/scan", post(np()))
+        .route_layer(csrf_layer())
+        .route_layer(with(app.clone(), a::scan_rate_limit))
+        .route_layer(with(app.clone(), a::require_api_user));
+    let price = Router::new().route("/api/cards/price", get(np())).route_layer(csrf_layer()).route_layer(with(app.clone(), a::require_api_user));
+
     Router::new()
         .route("/health/live", get(|| async { (StatusCode::NO_CONTENT, [(header::CACHE_CONTROL, "no-store")]) }))
         .route("/health/ready", get(ready))
         .route("/sw.js", get(service_worker))
         .route("/static/manifest.json", get(manifest))
         .route("/static/{*path}", get(static_file))
+        .merge(scan)
+        .merge(price)
+        .merge(web)
         .fallback(|| async { crate::web::not_found() })
-        .with_state(state)
-        .layer(axum::middleware::from_fn(crate::web::security_headers))
-        .layer(axum::middleware::from_fn(crate::web::request_log))
+        .method_not_allowed_fallback(|| async { crate::web::http_error(StatusCode::METHOD_NOT_ALLOWED, "Method not allowed") })
+        .with_state(app.clone())
+        .layer(with(app.clone(), a::rate_limit))
+        .layer(from_fn(crate::web::security_headers))
+        .layer(with(app, crate::web::request_log))
 }
 
-async fn ready(State(s): State<AppState>) -> Response {
+async fn ready(State(s): State<App>) -> Response {
     let no_store = [(header::CACHE_CONTROL, "no-store")];
     // Busy pools during catalog syncs made a short timeout flap; compose allows 15 s.
     let ok = match &s.db {
@@ -42,7 +102,7 @@ async fn ready(State(s): State<AppState>) -> Response {
     if ok { (StatusCode::NO_CONTENT, no_store).into_response() } else { (StatusCode::SERVICE_UNAVAILABLE, no_store, "not ready\n").into_response() }
 }
 
-async fn service_worker(State(s): State<AppState>, req: Request) -> Response {
+async fn service_worker(State(s): State<App>, req: Request) -> Response {
     let mut res = ServeFile::new(format!("{}/js/sw.js", s.static_dir)).oneshot(req).await.into_response();
     let h = res.headers_mut();
     h.insert(header::CONTENT_TYPE, "application/javascript; charset=utf-8".parse().unwrap());
@@ -50,7 +110,7 @@ async fn service_worker(State(s): State<AppState>, req: Request) -> Response {
     res
 }
 
-async fn static_file(State(s): State<AppState>, req: Request) -> Response {
+async fn static_file(State(s): State<App>, req: Request) -> Response {
     // No directory listings.
     if req.uri().path().ends_with('/') {
         return crate::web::not_found();
@@ -61,7 +121,7 @@ async fn static_file(State(s): State<AppState>, req: Request) -> Response {
     crate::web::go_404(ServeDir::new(&s.static_dir).oneshot(Request::from_parts(parts, body)).await.into_response())
 }
 
-async fn manifest(State(s): State<AppState>) -> Response {
+async fn manifest(State(s): State<App>) -> Response {
     let unavailable = || (StatusCode::INTERNAL_SERVER_ERROR, "manifest unavailable\n").into_response();
     let Ok(raw) = tokio::fs::read(format!("{}/manifest.json", s.static_dir)).await else { return unavailable() };
     let Ok(mut m) = serde_json::from_slice::<Value>(&raw) else { return unavailable() };
