@@ -7,6 +7,7 @@ mod csrf;
 mod gotmpl;
 mod securecookie;
 mod log;
+mod models;
 mod web;
 mod db;
 mod routes;
