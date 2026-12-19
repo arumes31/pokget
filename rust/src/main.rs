@@ -19,6 +19,8 @@ mod server;
 mod workers;
 mod catalog;
 mod catalog_workers;
+mod prices;
+mod worker;
 
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -72,17 +74,30 @@ async fn main() {
     // INTEGRATOR: LLM service, detection pipeline and configureClaudeDetector
     // ("Failed to configure Claude detector", exit 1) go here.
     let state = std::sync::Arc::new(app::Inner::new(cfg.clone(), Some(db.clone()), templates, build_version("static"), "static".into()));
-    // INTEGRATOR: warmCardsCache(h): "Database: Loaded cards into cache" count=N, or
-    // "Database: Failed to load cards cache" error=… once the card cache is ported.
+    match scan::cards::reload(&db).await {
+        Ok(n) => log::info("Database: Loaded cards into cache", &[("count", &n.to_string())]),
+        Err(e) => log::error("Database: Failed to load cards cache", &[("error", &e.to_string())]),
+    }
 
     let mut supervisor = workers::Supervisor::new();
-    // INTEGRATOR: startBackgroundWorkers. Connect these once the worker ports land
-    // (each gets supervisor.stop_token() via supervisor.spawn and reloads the card cache
-    // on change), then delete this comment:
-    //   supervisor.spawn(|stop| crate::worker::run_price_workers(state.clone(), stop));
-    //   supervisor.spawn(|stop| crate::catalog::run_catalog_workers(state.clone(), stop));
-    // plus llmSvc.AutoSetupContext and the 30 s fingerprint reload ticker with
-    // workers::ProgressReporter.
+    let worker_cancel = tokio_util::sync::CancellationToken::new();
+    {
+        let (app, stop) = (state.clone(), worker_cancel.clone());
+        supervisor.spawn(move |_| worker::run_price_workers(app, stop));
+    }
+    {
+        let (app, stop, pool) = (state.clone(), worker_cancel.clone(), db.clone());
+        let reload: catalog::worker::Callback = std::sync::Arc::new(move || {
+            let pool = pool.clone();
+            tokio::spawn(async move {
+                if let Err(e) = scan::cards::reload(&pool).await {
+                    log::error("Database: Failed to load cards cache", &[("error", &e.to_string())]);
+                }
+            });
+        });
+        let hooks = catalog_workers::CatalogHooks { on_catalog_changed: Some(reload), reload_fingerprints: None };
+        supervisor.spawn(move |_| catalog_workers::run_catalog_workers_with(app, stop, hooks));
+    }
 
     let router = routes::router(state);
     log::info("Server starting", &[("port", &cfg.app_port)]);
@@ -92,6 +107,7 @@ async fn main() {
     // gracefulShutdown(srv, workerCancel, dataWorker, backgroundWorkers, auditSvc, 10s)
     log::info("Shutting down server...", &[]);
     supervisor.cancel();
+    worker_cancel.cancel();
     // INTEGRATOR: dataWorker.Stop() here.
     let until = tokio::time::Instant::now() + Duration::from_secs(10);
     if tokio::time::timeout_at(until, graceful.shutdown()).await.is_err() {

@@ -1,6 +1,3 @@
-RUN cargo build --release --locked && \
-	cp target/release/rcard /app/main && \
-	cp target/release/catalog /app/catalog# Static asset stage
 FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS static-assets
 
 WORKDIR /app
@@ -26,7 +23,8 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs && cargo fetch --locked && rm
 COPY rust ./
 RUN cargo build --release --locked && \
 	cp target/release/rcard /app/main && \
-	cp target/release/catalog /app/catalog
+	cp target/release/catalog /app/catalog && \
+	cp target/release/pricegaps /app/pricegaps
 
 WORKDIR /app
 COPY templates ./templates
@@ -62,6 +60,7 @@ WORKDIR /app
 # Copy binary from builder
 COPY --chown=rcard:rcard --from=builder /app/main .
 COPY --chown=rcard:rcard --from=builder /app/catalog .
+COPY --chown=rcard:rcard --from=builder /app/pricegaps .
 COPY --chown=rcard:rcard --from=builder /app/templates ./templates
 COPY --chown=rcard:rcard --from=static-assets /app/dist/static ./static
 COPY --chown=rcard:rcard --from=builder /app/migrations ./migrations

@@ -466,24 +466,11 @@ pub async fn refresh_cache(State(app): State<App>, req: Request) -> Response {
     }
 }
 
-/// ReloadCardsOnly. shortcut: the in-memory scan cache (h.MockCards) belongs to the
-/// scan port; this runs Go's query and counts the rows it would cache.
+/// ReloadCardsOnly: refreshes the scan card cache.
 pub async fn reload_cards_only(app: &App) -> Result<usize, sqlx::Error> {
     let db = app.db.as_ref().ok_or(sqlx::Error::PoolClosed)?;
-    let rows = sqlx::query(
-        "SELECT id, name, set_name, COALESCE(price_usd, 0), COALESCE(price_eur, 0),
-		COALESCE(image_url, ''), COALESCE(variant, ''), COALESCE(change_24h, 0), phash,
-		COALESCE(game, ''), COALESCE(language, ''), COALESCE(rarity, ''), COALESCE(set_code, ''),
-		COALESCE(collector_number, ''), catalog_active,
-		COALESCE(NULLIF(source_metadata->>'printed_name', ''), ''), COALESCE(source_card_id, ''),
-		COALESCE(substring(source_metadata->>'set_total' from '^[0-9]{1,5}$')::int, 0)
-		FROM cards WHERE superseded_by_card_id IS NULL AND (source_id IS NULL OR catalog_active = TRUE)
-		AND source_id IS DISTINCT FROM 'claude'",
-    )
-    .fetch_all(db)
-    .await?;
-    log::info("Database: Reloaded cards into cache", &[("count", &rows.len().to_string())]);
-    Ok(rows.len())
+    let n = crate::scan::cards::reload(db).await?;
+    Ok(n)
 }
 
 #[cfg(test)]

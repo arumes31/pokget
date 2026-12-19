@@ -64,21 +64,10 @@ async fn connect() -> Result<PgPool> {
     if !matches!(sslmode.as_str(), "disable" | "allow" | "prefer" | "require" | "verify-ca" | "verify-full") {
         return Err(Error::new(format!("unsupported DB_SSLMODE {}", catalog::q(&sslmode))));
     }
-    let cfg = config::Config {
-        app_port: String::new(),
-        debug: false,
-        log_format: "text".into(),
-        secure_cookies: true,
-        write_timeout: 0,
-        db_host: host,
-        db_port: port,
-        db_user: user,
-        db_password: env("DB_PASSWORD"),
-        db_name: name,
-        db_sslmode: sslmode,
-        migrations_path: String::new(),
-        session_key: String::new(),
-    };
+    // cmd/catalog needs only DB_*; SESSION_KEY is stubbed so the shared loader accepts it.
+    let mut cfg = config::Config::load_from(&|k| if k == "SESSION_KEY" { Some("catalog-cli".into()) } else { std::env::var(k).ok() })
+        .map_err(Error::new)?;
+    (cfg.db_host, cfg.db_port, cfg.db_user, cfg.db_password, cfg.db_name, cfg.db_sslmode) = (host, port, user, env("DB_PASSWORD"), name, sslmode);
     let pool = db::pool(&cfg).map_err(|e| Error::new(format!("error opening database: {e}")))?;
     pool.acquire().await.map_err(|e| Error::new(format!("error connecting to database: {e}")))?;
     log::info("Successfully connected to PostgreSQL", &[]);
