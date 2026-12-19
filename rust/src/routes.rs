@@ -53,7 +53,7 @@ async fn static_file(State(s): State<AppState>, req: Request) -> Response {
         return StatusCode::NOT_FOUND.into_response();
     }
     let (mut parts, body) = req.into_parts();
-    let rest = parts.uri.path_and_query().map(|p| p.as_str().trim_start_matches("/static")).unwrap_or("/").to_string();
+    let rest = parts.uri.path_and_query().and_then(|p| p.as_str().strip_prefix("/static")).unwrap_or("/").to_string();
     parts.uri = rest.parse().unwrap_or_default();
     ServeDir::new(&s.static_dir).oneshot(Request::from_parts(parts, body)).await.into_response()
 }

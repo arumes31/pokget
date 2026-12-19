@@ -40,6 +40,7 @@ async fn static_serves_files_but_not_directories() {
     assert_eq!(get(app(None), "/static/img/logo.png").await.0, StatusCode::OK);
     assert_eq!(get(app(None), "/static/img/").await.0, StatusCode::NOT_FOUND);
     assert_eq!(get(app(None), "/static/../go.mod").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(get(app(None), "/static/static/img/logo.png").await.0, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

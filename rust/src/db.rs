@@ -17,5 +17,12 @@ pub fn pool(cfg: &Config) -> Result<PgPool, String> {
         .database(&cfg.db_name)
         .ssl_mode(ssl_mode(&cfg.db_sslmode)?)
         .application_name("rcard");
-    Ok(PgPoolOptions::new().acquire_timeout(Duration::from_secs(5)).connect_lazy_with(opts))
+    // Same limits as internal/db; acquire may wait up to the 10 s readiness ping.
+    Ok(PgPoolOptions::new()
+        .max_connections(40)
+        .min_connections(0)
+        .max_lifetime(Duration::from_secs(30 * 60))
+        .idle_timeout(Duration::from_secs(5 * 60))
+        .acquire_timeout(Duration::from_secs(10))
+        .connect_lazy_with(opts))
 }
