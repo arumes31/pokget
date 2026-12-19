@@ -1,9 +1,7 @@
 //! internal/service price code: price API clients (price_api.go), the on-demand
 //! resolver (price_service.go), the ECB rate (fx.go), the bulk exports
 //! (price_bulk.go) and the marketplace category table (price_categories.go).
-//!
-//! Not ported: the scrapers behind the "*" chain (TCGplayer through chromedp,
-//! Cardmarket through colly); see scraper.rs. Their pure helpers are ported.
+//! The "*" chain's TCGplayer and Cardmarket scrapers live in scraper.rs.
 use std::{fmt, sync::LazyLock, time::Duration};
 
 pub mod api;
@@ -24,7 +22,6 @@ pub enum Kind {
     /// service.ErrNoPrice: the provider answered without a price (a verification).
     NoPrice,
     /// service.ErrPriceSourceBlocked.
-    #[allow(dead_code)] // only the (unported) scrapers produce it
     Blocked,
     /// context.Canceled / DeadlineExceeded.
     Cancelled,
