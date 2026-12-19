@@ -44,8 +44,10 @@ struct CallGuard<'a> {
 
 impl Drop for CallGuard<'_> {
     fn drop(&mut self) {
-        self.svc.calls.lock().unwrap().remove(&self.key);
-        drop(self.tx.take());
+        // Only an abandoned call still owns its sender; a finished one already removed itself.
+        if self.tx.take().is_some() {
+            self.svc.calls.lock().unwrap().remove(&self.key);
+        }
     }
 }
 

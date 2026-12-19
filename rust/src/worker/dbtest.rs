@@ -113,4 +113,33 @@ async fn dbtest_every_statement_runs() {
     sqlx::query("UPDATE users SET currency = 'USD'").execute(&db).await.unwrap();
     assert_eq!(crate::handlers::price::user_currency(&db, Some(uid.to_string())).await, "USD");
     assert_eq!(crate::handlers::price::user_currency(&db, Some("not-a-uuid".into())).await, "EUR");
+
+    // The fallback only fills: a price verified now stays, one verified 3 days ago is replaced.
+    sqlx::query("UPDATE cards SET price_usd = 9.99, price_checked_at = NOW() WHERE id = 'pk-en'").execute(&db).await.unwrap();
+    sqlx::query("UPDATE cards SET price_usd = 5, price_checked_at = NOW() - INTERVAL '3 days' WHERE id = 'pk-ja'").execute(&db).await.unwrap();
+    let index: std::collections::HashMap<String, f64> = super::matching::price_match_keys("sv3", "001").into_iter().map(|k| (k, 2.5)).collect();
+    let f = super::bulk::Fuzzy { prices: Some(&index), ..Default::default() };
+    assert_eq!(w.apply_fuzzy_prices("pokemon", &[], &[], &f).await.unwrap(), 1);
+    assert_eq!(price(&db, "pk-en").await.0, d("9.99"));
+    assert_eq!(price(&db, "pk-ja").await.0, d("2.50"));
+
+    // A real 55P03 is retried until the competing lock is gone.
+    let mut locker = db.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM cards WHERE id = 'pk-en' FOR UPDATE").execute(&mut *locker).await.unwrap();
+    tokio::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        locker.rollback().await.unwrap();
+    });
+    let first = std::sync::atomic::AtomicBool::new(true);
+    let n = w
+        .retry_on_conflict(|| async {
+            let r = sqlx::query("SELECT 1 FROM cards WHERE id = 'pk-en' FOR UPDATE NOWAIT").execute(&db).await.map(|r| r.rows_affected() as i64);
+            if first.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                assert!(r.as_ref().is_err_and(super::policy::retryable), "{r:?}");
+            }
+            r.map_err(|err| super::bulk::DbErr { ctx: "", err })
+        })
+        .await
+        .unwrap();
+    assert_eq!(n, 1);
 }

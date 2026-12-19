@@ -10,6 +10,8 @@ pub enum PriceClient {
     Tcgdex(TcgdexClient),
     Scryfall(BaseClient),
     Ygoprodeck(BaseClient),
+    /// DefaultPriceClient (TCGplayer + Cardmarket scrapers): not ported, see super::scraper.
+    Scraper,
     #[cfg(test)]
     Mock(std::sync::Arc<dyn Fn(&Card) -> Result<(f64, f64), PriceError> + Send + Sync>),
 }
@@ -32,6 +34,7 @@ impl PriceClient {
             PriceClient::Tcgdex(c) => c.fetch(card).await,
             PriceClient::Scryfall(c) => scryfall(c, card).await,
             PriceClient::Ygoprodeck(c) => ygoprodeck(c, card).await,
+            PriceClient::Scraper => Err(PriceError::other(super::scraper::UNAVAILABLE)),
             #[cfg(test)]
             PriceClient::Mock(f) => f(card),
         }
@@ -43,6 +46,7 @@ impl PriceClient {
             PriceClient::Tcgdex(_) => "*service.TCGdexPriceClient",
             PriceClient::Scryfall(_) => "*service.ScryfallPriceClient",
             PriceClient::Ygoprodeck(_) => "*service.YGOPRODeckPriceClient",
+            PriceClient::Scraper => "*service.DefaultPriceClient",
             #[cfg(test)]
             PriceClient::Mock(_) => "*service.MockPriceClient",
         }
@@ -54,18 +58,21 @@ impl PriceClient {
             PriceClient::Tcgdex(_) => "tcgdex",
             PriceClient::Scryfall(_) => "scryfall",
             PriceClient::Ygoprodeck(_) => "ygoprodeck",
+            PriceClient::Scraper => "scraper",
             #[cfg(test)]
             PriceClient::Mock(_) => "market",
         }
     }
 }
 
-/// cmd/rcard defaultPriceClients without the "*" scraper chain (see the module docs).
+/// cmd/rcard defaultPriceClients. The "*" chain keeps Go's shape (chain lookup,
+/// circuit key) but its scraper is not ported and always fails.
 pub fn default_clients() -> Vec<(&'static str, Vec<PriceClient>)> {
     vec![
         ("pokemon", vec![PriceClient::Tcgdex(TcgdexClient { base_url: String::new(), language: "en".into() })]),
         ("magic", vec![PriceClient::Scryfall(BaseClient::default())]),
         ("yugioh", vec![PriceClient::Ygoprodeck(BaseClient::default())]),
+        ("*", vec![PriceClient::Scraper]),
     ]
 }
 
@@ -121,7 +128,7 @@ pub fn tcgdex_language_for(card_language: &str, fallback: &str) -> String {
 #[derive(Deserialize, Default)]
 struct TcgdexPayload {
     #[serde(default)]
-    pricing: TcgdexPricing,
+    pricing: Option<TcgdexPricing>,
 }
 
 #[derive(Deserialize, Default)]
@@ -188,14 +195,23 @@ impl Tcgplayer {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 struct SearchResult {
     #[serde(default)]
-    id: String,
+    id: Option<String>,
     #[serde(default, rename = "localId")]
-    local_id: String,
+    local_id: Option<String>,
     #[serde(default)]
-    name: String,
+    name: Option<String>,
+}
+
+impl SearchResult {
+    fn local(&self) -> &str {
+        self.local_id.as_deref().unwrap_or("")
+    }
+    fn id(&self) -> String {
+        self.id.clone().unwrap_or_default()
+    }
 }
 
 impl TcgdexClient {
@@ -223,9 +239,10 @@ impl TcgdexClient {
         }
         let id = res?;
         let endpoint = format!("{base}/{}/cards/{}", path_escape(&language), path_escape(&id));
-        let payload: TcgdexPayload = fetch_json(&endpoint, None).await.map_err(tcgdex_not_found)?;
-        let eur = payload.pricing.cardmarket.as_ref().map_or(0.0, Cardmarket::eur);
-        let usd = payload.pricing.tcgplayer.as_ref().map_or(0.0, Tcgplayer::usd);
+        let payload: TcgdexPayload = fetch_json::<Option<TcgdexPayload>>(&endpoint, None).await.map_err(tcgdex_not_found)?.unwrap_or_default();
+        let pricing = payload.pricing.unwrap_or_default();
+        let eur = pricing.cardmarket.as_ref().map_or(0.0, Cardmarket::eur);
+        let usd = pricing.tcgplayer.as_ref().map_or(0.0, Tcgplayer::usd);
         if eur <= 0.0 && usd <= 0.0 {
             return Err(PriceError::new(Kind::NoPrice, format!("tcgdex: no price for {id}")));
         }
@@ -247,19 +264,19 @@ async fn resolve_card_id(base: &str, language: &str, card: &Card) -> Result<Stri
         return Err(PriceError::other(format!("tcgdex: card {:?} has no name", card.name)));
     }
     let endpoint = format!("{base}/{}/cards?name={}", path_escape(language), query_escape(name));
-    let results: Vec<SearchResult> = fetch_json::<Option<Vec<SearchResult>>>(&endpoint, None).await.map_err(tcgdex_not_found)?.unwrap_or_default();
+    let results: Vec<SearchResult> = fetch_json::<Option<Vec<Option<SearchResult>>>>(&endpoint, None).await.map_err(tcgdex_not_found)?.unwrap_or_default().into_iter().map(Option::unwrap_or_default).collect();
     let number = card.collector_number.trim();
-    let named = |r: &&SearchResult| r.name.trim().to_lowercase() == name.to_lowercase();
-    if let Some(r) = results.iter().filter(named).find(|r| number.is_empty() || r.local_id == number) {
-        return Ok(r.id.clone());
+    let named = |r: &&SearchResult| r.name.as_deref().unwrap_or("").trim().to_lowercase() == name.to_lowercase();
+    if let Some(r) = results.iter().filter(named).find(|r| number.is_empty() || r.local() == number) {
+        return Ok(r.id());
     }
     if let Some(r) = results.iter().find(named) {
-        return Ok(r.id.clone());
+        return Ok(r.id());
     }
     if !number.is_empty()
-        && let Some(r) = results.iter().find(|r| r.local_id == number)
+        && let Some(r) = results.iter().find(|r| r.local() == number)
     {
-        return Ok(r.id.clone());
+        return Ok(r.id());
     }
     Err(PriceError::new(Kind::NoPrice, format!("tcgdex: no price, no card id for {name:?}")))
 }
@@ -289,7 +306,7 @@ async fn scryfall(c: &BaseClient, card: &Card) -> Result<(f64, f64), PriceError>
     Ok((usd, eur))
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, Clone)]
 pub(crate) struct YgoCardPrice {
     #[serde(default)]
     pub cardmarket_price: Option<String>,
@@ -406,6 +423,12 @@ pub(crate) mod tests {
         })))
         .await;
         assert_eq!(tcgdex(&base).fetch(&card("Charizard", "tcgdex", "base1-4")).await.unwrap().1, 4.5);
+    }
+
+    #[tokio::test]
+    async fn tcgdex_null_pricing_is_no_price() {
+        let base = serve(Router::new().route("/en/cards/x-1", get(|| async { r#"{"pricing":null}"# }))).await;
+        assert_eq!(tcgdex(&base).fetch(&card("X", "tcgdex", "x-1")).await.unwrap_err().kind, Kind::NoPrice);
     }
 
     #[test]

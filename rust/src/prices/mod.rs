@@ -2,16 +2,15 @@
 //! resolver (price_service.go), the ECB rate (fx.go), the bulk exports
 //! (price_bulk.go) and the marketplace category table (price_categories.go).
 //!
-//! Not ported: the scraper chain (service.ScraperPriceClient: TCGplayer through
-//! chromedp, Cardmarket through colly). Go serves it as the "*" chain for games
-//! without a price API; here that chain is empty, so those games log
-//! "no price source configured for game" instead of scraping.
+//! Not ported: the scrapers behind the "*" chain (TCGplayer through chromedp,
+//! Cardmarket through colly); see scraper.rs. Their pure helpers are ported.
 use std::{fmt, sync::LazyLock, time::Duration};
 
 pub mod api;
 pub mod bulk;
 pub mod categories;
 pub mod fx;
+pub mod scraper;
 pub mod service;
 
 pub use api::PriceClient;

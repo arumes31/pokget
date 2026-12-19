@@ -92,15 +92,15 @@ fn base_or(base: &str, default: &str) -> String {
 #[derive(Deserialize, Default)]
 struct ManifestEntry {
     #[serde(default, rename = "type")]
-    kind: String,
+    kind: Option<String>,
     #[serde(default)]
-    jsonl_download_uri: String,
+    jsonl_download_uri: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
 struct Manifest {
     #[serde(default)]
-    data: Option<Vec<ManifestEntry>>,
+    data: Option<Vec<Option<ManifestEntry>>>,
 }
 
 #[derive(Deserialize, Default)]
@@ -125,8 +125,8 @@ async fn scryfall(base_url: &str, emit: &Emit) -> Result<(), PriceError> {
     let base = base_or(base_url, "https://api.scryfall.com");
     let timeout = Some(Duration::from_secs(30 * 60));
     let manifest: Manifest = fetch_json::<Option<Manifest>>(&format!("{base}/bulk-data"), timeout).await.map_err(|e| e.wrap("scryfall bulk manifest"))?.unwrap_or_default();
-    let entries = manifest.data.unwrap_or_default();
-    let url = ["all_cards", "default_cards"].iter().find_map(|w| entries.iter().find(|e| e.kind == *w && !e.jsonl_download_uri.is_empty()).map(|e| e.jsonl_download_uri.clone()));
+    let entries: Vec<ManifestEntry> = manifest.data.unwrap_or_default().into_iter().map(Option::unwrap_or_default).collect();
+    let url = ["all_cards", "default_cards"].iter().find_map(|w| entries.iter().find(|e| e.kind.as_deref() == Some(*w) && !e.jsonl_download_uri.as_deref().unwrap_or("").is_empty()).map(|e| e.jsonl_download_uri.clone().unwrap_or_default()));
     let Some(url) = url else {
         return Err(PriceError::other("scryfall bulk manifest: no all_cards or default_cards download"));
     };
@@ -176,13 +176,13 @@ struct YgoCard {
     #[serde(default)]
     id: Option<i64>,
     #[serde(default)]
-    card_prices: Option<Vec<super::api::YgoCardPrice>>,
+    card_prices: Option<Vec<Option<super::api::YgoCardPrice>>>,
 }
 
 #[derive(Deserialize, Default)]
 struct YgoPayload {
     #[serde(default)]
-    data: Option<Vec<YgoCard>>,
+    data: Option<Vec<Option<YgoCard>>>,
 }
 
 /// ygoprodeckBulkSource.FetchPrices: one request for the whole database.
@@ -194,10 +194,10 @@ async fn ygoprodeck(base_url: &str, emit: &Emit) -> Result<(), PriceError> {
     }
     let body = read_limited(res, 512 << 20).await.map_err(|e| e.wrap("ygoprodeck bulk decode"))?;
     let payload: YgoPayload = decode_first::<Option<YgoPayload>>(&body).map_err(|e| PriceError::other(format!("ygoprodeck bulk decode: {e}")))?.unwrap_or_default();
-    for card in payload.data.unwrap_or_default() {
+    for card in payload.data.unwrap_or_default().into_iter().map(Option::unwrap_or_default) {
         let id = card.id.unwrap_or(0);
         let prices = card.card_prices.unwrap_or_default();
-        let Some(first) = prices.first().filter(|_| id > 0) else {
+        let Some(first) = prices.first().filter(|_| id > 0).map(|p| p.clone().unwrap_or_default()) else {
             continue;
         };
         let usd = parse_optional_price(Some(first.tcgplayer_price.as_deref().unwrap_or("")));
@@ -214,7 +214,7 @@ async fn ygoprodeck(base_url: &str, emit: &Emit) -> Result<(), PriceError> {
 #[derive(Deserialize, Default)]
 struct Group {
     #[serde(default, rename = "groupId")]
-    group_id: i64,
+    group_id: Option<i64>,
     #[serde(default)]
     abbreviation: Option<String>,
     #[serde(default)]
@@ -224,7 +224,7 @@ struct Group {
 #[derive(Deserialize, Default)]
 struct Results<T> {
     #[serde(default = "Option::default")]
-    results: Option<Vec<T>>,
+    results: Option<Vec<Option<T>>>,
 }
 
 #[derive(Deserialize, Default)]
@@ -238,17 +238,17 @@ struct Ext {
 #[derive(Deserialize, Default)]
 struct Product {
     #[serde(default, rename = "productId")]
-    product_id: i64,
+    product_id: Option<i64>,
     #[serde(default)]
     name: Option<String>,
     #[serde(default, rename = "extendedData")]
-    extended_data: Option<Vec<Ext>>,
+    extended_data: Option<Vec<Option<Ext>>>,
 }
 
 #[derive(Deserialize, Default)]
 struct Price {
     #[serde(default, rename = "productId")]
-    product_id: i64,
+    product_id: Option<i64>,
     #[serde(default, rename = "marketPrice")]
     market_price: Option<f64>,
     #[serde(default, rename = "subTypeName")]
@@ -311,18 +311,18 @@ impl Tcgcsv {
                 return Err(e.wrap(&format!("tcgcsv groups {game}")));
             }
         };
-        let groups = groups.results.unwrap_or_default();
+        let groups: Vec<Group> = groups.results.unwrap_or_default().into_iter().map(Option::unwrap_or_default).collect();
         let failed = AtomicUsize::new(0);
         let total = groups.len();
         let errors: Vec<PriceError> = stream::iter(groups)
             .map(|g| {
                 let failed = &failed;
                 async move {
-                    let res = self.emit_group(base, category, game, languages, g.group_id, g.abbreviation.unwrap_or_default(), g.name.unwrap_or_default(), emit).await;
+                    let res = self.emit_group(base, category, game, languages, g.group_id.unwrap_or(0), g.abbreviation.unwrap_or_default(), g.name.unwrap_or_default(), emit).await;
                     if let Err(e) = &res
                         && failed.fetch_add(1, Ordering::SeqCst) < 3
                     {
-                        crate::log::warn("tcgcsv: skipping group", &[("game", game), ("languages", &slog_list(languages)), ("group", &g.group_id.to_string()), ("error", &e.msg)]);
+                        crate::log::warn("tcgcsv: skipping group", &[("game", game), ("languages", &slog_list(languages)), ("group", &g.group_id.unwrap_or(0).to_string()), ("error", &e.msg)]);
                     }
                     res.err()
                 }
@@ -344,26 +344,28 @@ impl Tcgcsv {
         let products: Results<Product> = get_group_json(&format!("{url}/products")).await.map_err(|e| e.wrap(&format!("tcgcsv products {group_id}")))?;
         let prices: Results<Price> = get_group_json(&format!("{url}/prices")).await.map_err(|e| e.wrap(&format!("tcgcsv prices {group_id}")))?;
         let mut by_id: HashMap<i64, (f64, String)> = HashMap::new();
-        for p in prices.results.unwrap_or_default() {
+        for p in prices.results.unwrap_or_default().into_iter().map(Option::unwrap_or_default) {
+            let pid = p.product_id.unwrap_or(0);
             let market = p.market_price.unwrap_or(0.0);
             if market <= 0.0 {
                 continue;
             }
             let sub = p.sub_type_name.unwrap_or_default();
             // Prefer the non-foil market price when a product has several printings.
-            if let Some((_, existing)) = by_id.get(&p.product_id)
+            if let Some((_, existing)) = by_id.get(&pid)
                 && (existing.eq_ignore_ascii_case("normal") || !sub.eq_ignore_ascii_case("normal"))
             {
                 continue;
             }
-            by_id.insert(p.product_id, (market, sub));
+            by_id.insert(pid, (market, sub));
         }
-        for product in products.results.unwrap_or_default() {
-            let Some((market, _)) = by_id.get(&product.product_id) else {
+        for product in products.results.unwrap_or_default().into_iter().map(Option::unwrap_or_default) {
+            let pid = product.product_id.unwrap_or(0);
+            let Some((market, _)) = by_id.get(&pid) else {
                 continue;
             };
             let (mut number, mut rarity) = (String::new(), String::new());
-            for ext in product.extended_data.unwrap_or_default() {
+            for ext in product.extended_data.unwrap_or_default().into_iter().map(Option::unwrap_or_default) {
                 match ext.name.as_deref() {
                     Some("Number") => number = ext.value.unwrap_or_default().trim().to_string(),
                     Some("Rarity") => rarity = ext.value.unwrap_or_default().trim().to_string(),
@@ -372,7 +374,7 @@ impl Tcgcsv {
             }
             let u = Update {
                 source_id: "tcgcsv".into(),
-                source_card_id: product.product_id.to_string(),
+                source_card_id: pid.to_string(),
                 game: game.into(),
                 languages: languages.to_vec(),
                 set_code: abbreviation.clone(),
