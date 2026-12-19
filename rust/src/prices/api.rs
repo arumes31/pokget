@@ -34,9 +34,18 @@ impl PriceClient {
             PriceClient::Tcgdex(c) => c.fetch(card).await,
             PriceClient::Scryfall(c) => scryfall(c, card).await,
             PriceClient::Ygoprodeck(c) => ygoprodeck(c, card).await,
-            PriceClient::Scraper => super::scraper::fetch(card).await,
+            PriceClient::Scraper => super::scraper::fetch(card, None).await,
             #[cfg(test)]
             PriceClient::Mock(f) => f(card),
+        }
+    }
+
+    /// FetchPriceContext under the caller's deadline; the scraper keeps a USD price
+    /// it already has when the deadline passes during the Cardmarket request.
+    pub async fn fetch_until(&self, card: &Card, deadline: tokio::time::Instant) -> Result<(f64, f64), PriceError> {
+        match self {
+            PriceClient::Scraper => super::scraper::fetch(card, Some(deadline)).await,
+            _ => tokio::time::timeout_at(deadline, self.fetch(card)).await.unwrap_or_else(|_| Err(PriceError::deadline())),
         }
     }
 

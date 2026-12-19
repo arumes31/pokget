@@ -115,15 +115,28 @@ static CM_SCHEDULE: tokio::sync::Mutex<Option<Instant>> = tokio::sync::Mutex::co
 static CM_HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| reqwest::Client::builder().timeout(Duration::from_secs(15)).build().expect("http client"));
 
 /// ScraperPriceClient.FetchPriceContext: TCGplayer (USD), then Cardmarket (EUR).
-pub async fn fetch(card: &Card) -> Result<(f64, f64), PriceError> {
-    let (usd, tcg_err) = match TCGPLAYER.scrape(card).await {
+/// `deadline` is the caller's context deadline: a USD price found before it survives
+/// a Cardmarket request that is still pending when it passes (Go checks ctx.Err()).
+pub async fn fetch(card: &Card, deadline: Option<tokio::time::Instant>) -> Result<(f64, f64), PriceError> {
+    let tcg = match deadline {
+        Some(d) => tokio::time::timeout_at(d, TCGPLAYER.scrape(card)).await.unwrap_or_else(|_| Err(PriceError::deadline())),
+        None => TCGPLAYER.scrape(card).await,
+    };
+    let (usd, tcg_err) = match tcg {
         Ok(p) => (p, None),
         Err(e) => {
             log::warn("Scraper: TCGPlayer scrape failed", &[("card", &card.name), ("error", &e.msg)]);
             (0.0, Some(e))
         }
     };
-    let (eur, cm_err) = match CARDMARKET.scrape(card).await {
+    let cm = match deadline {
+        Some(d) => tokio::time::timeout_at(d, CARDMARKET.scrape(card)).await.ok(),
+        None => Some(CARDMARKET.scrape(card).await),
+    };
+    let Some(cm) = cm else {
+        return if usd > 0.0 { Ok((usd, 0.0)) } else { Err(PriceError::deadline()) };
+    };
+    let (eur, cm_err) = match cm {
         Ok(p) => (p, None),
         Err(e) => (0.0, Some(e)),
     };
@@ -138,12 +151,22 @@ pub async fn fetch(card: &Card) -> Result<(f64, f64), PriceError> {
         if errs.is_empty() {
             return Err(PriceError::new(Kind::NoPrice, format!("no price for {:?} from any source", card.name)));
         }
-        return Err(super::join(&errs));
+        return Err(join_errors(&errs));
     }
     match cm_err {
         Some(e) => Err(e),
         None => Ok((usd, eur)),
     }
+}
+
+/// errors.Join(cardmarket, tcgplayer): the worker's errors.Is(context.Canceled) check
+/// comes before the blocked one, so a cancellation in either wins.
+fn join_errors(errs: &[PriceError]) -> PriceError {
+    let mut err = super::join(errs);
+    if errs.iter().any(|e| e.kind == Kind::Cancelled) {
+        err.kind = Kind::Cancelled;
+    }
+    err
 }
 
 /// CardmarketScraper.
@@ -159,6 +182,10 @@ fn blocked(msg: &str) -> PriceError {
 impl Cardmarket {
     pub fn new(base_url: &str) -> Self {
         Cardmarket { base_url: base_url.to_string(), blocked_until: Mutex::new(None) }
+    }
+
+    fn is_blocked(&self) -> bool {
+        self.blocked_until.lock().unwrap().is_some_and(|t| t > Instant::now())
     }
 
     /// ScrapeContext.
@@ -181,7 +208,7 @@ impl Cardmarket {
     }
 
     async fn attempt(&self, card: &Card) -> (Result<f64, PriceError>, bool) {
-        if self.blocked_until.lock().unwrap().is_some_and(|t| t > Instant::now()) {
+        if self.is_blocked() {
             return (Err(blocked("Cardmarket temporarily paused after HTTP 403")), false);
         }
         let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
@@ -195,6 +222,10 @@ impl Cardmarket {
             let mut next = CM_SCHEDULE.lock().await;
             if let Some(t) = *next {
                 tokio::time::sleep_until(t.into()).await;
+            }
+            // A concurrent request may have hit the 403 while this one waited for its slot.
+            if self.is_blocked() {
+                return (Err(blocked("Cardmarket temporarily paused after HTTP 403")), false);
             }
             *next = Some(Instant::now() + Duration::from_secs(2));
         }
@@ -302,7 +333,8 @@ fn cdp(e: impl std::fmt::Display) -> PriceError {
 /// chromedp's DefaultExecAllocatorOptions (chromiumoxide adds the rest of them by
 /// default); --no-sandbox only as root, like chromedp.
 async fn launch() -> Result<Browser, PriceError> {
-    let mut builder = BrowserConfig::builder();
+    // chromiumoxide ignores certificate errors by default; chromedp does not.
+    let mut builder = BrowserConfig::builder().respect_https_errors();
     if running_as_root() {
         builder = builder.no_sandbox();
     }
@@ -323,20 +355,29 @@ fn running_as_root() -> bool {
 }
 
 impl TcgPlayer {
-    /// ScrapeContext.
-    pub async fn scrape(&self, card: &Card) -> Result<f64, PriceError> {
+    /// ScrapeContext. The work runs in its own task so a cancelled caller cannot leak
+    /// the tab: the task always closes it and holds the slot until then.
+    pub async fn scrape(&'static self, card: &Card) -> Result<f64, PriceError> {
         let product = tcgplayer_product(&card.game).map_err(PriceError::other)?;
+        let card = card.clone();
+        tokio::spawn(async move { self.scrape_owned(product, &card).await }).await.unwrap_or_else(|e| Err(PriceError::other(e.to_string())))
+    }
+
+    async fn scrape_owned(&self, product: &str, card: &Card) -> Result<f64, PriceError> {
         let _slot = self.slots.acquire().await.expect("semaphore is never closed");
-        let page = {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+        let page = tokio::time::timeout_at(deadline, async {
             let mut browser = self.browser.lock().await;
             if browser.is_none() {
                 *browser = Some(launch().await?);
             }
             browser.as_ref().expect("launched").new_page("about:blank").await.map_err(cdp)
-        };
+        })
+        .await
+        .unwrap_or_else(|_| Err(PriceError::deadline()));
         let res = match page {
             Ok(page) => {
-                let res = tokio::time::timeout(Duration::from_secs(60), scrape_market_price(&page, product, card)).await.unwrap_or_else(|_| Err(PriceError::deadline()));
+                let res = tokio::time::timeout_at(deadline, scrape_market_price(&page, product, card)).await.unwrap_or_else(|_| Err(PriceError::deadline()));
                 let _ = page.close().await;
                 res
             }
@@ -383,16 +424,15 @@ async fn scrape_market_price(page: &Page, product: &str, card: &Card) -> Result<
 
 /// chromedp.Poll with WithPollingTimeout(12s).
 async fn poll(page: &Page) -> Result<(), PriceError> {
-    let deadline = Instant::now() + Duration::from_secs(12);
-    loop {
-        if page.evaluate(TCG_POLL_EXPRESSION).await.map_err(cdp)?.into_value::<bool>().map_err(cdp)? {
-            return Ok(());
+    let wait = async {
+        loop {
+            if page.evaluate(TCG_POLL_EXPRESSION).await.map_err(cdp)?.into_value::<bool>().map_err(cdp)? {
+                return Ok(());
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
         }
-        if Instant::now() >= deadline {
-            return Err(PriceError::other("waiting for function failed: timeout"));
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+    };
+    tokio::time::timeout(Duration::from_secs(12), wait).await.unwrap_or_else(|_| Err(PriceError::other("waiting for function failed: timeout")))
 }
 
 #[cfg(test)]
@@ -509,6 +549,21 @@ mod tests {
     #[ignore]
     async fn live_scraper() {
         let c = Card { name: "Roronoa Zoro".into(), set: "Romance Dawn".into(), set_code: "OP01".into(), collector_number: "OP01-001".into(), game: "one_piece".into(), ..Default::default() };
-        eprintln!("RUST RESULT {:?}", fetch(&c).await);
+        eprintln!("RUST RESULT {:?}", fetch(&c, None).await);
+    }
+    #[tokio::test]
+    async fn cardmarket_rechecks_block_after_waiting_for_its_slot() {
+        // Only www.cardmarket.com waits for a slot, so test the check itself on a blocked scraper.
+        let s = Cardmarket::new("http://127.0.0.1:9");
+        *s.blocked_until.lock().unwrap() = Some(Instant::now() + Duration::from_secs(60));
+        assert_eq!(s.scrape(&card()).await.unwrap_err().kind, Kind::Blocked);
+    }
+
+    #[test]
+    fn fetch_joins_cancellation_first() {
+        let errs = [PriceError::new(Kind::Blocked, "b"), PriceError::deadline()];
+        let err = join_errors(&errs);
+        assert_eq!(join_errors(&[PriceError::new(Kind::Blocked, "b"), PriceError::other("x")]).kind, Kind::Blocked);
+        assert_eq!((err.kind, err.msg.as_str()), (Kind::Cancelled, "b\ncontext deadline exceeded"));
     }
 }
