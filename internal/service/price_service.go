@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 // DefaultPriceResolveTimeout bounds an on-demand lookup (for example right

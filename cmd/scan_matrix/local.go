@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 func printJSON(payload any) error {

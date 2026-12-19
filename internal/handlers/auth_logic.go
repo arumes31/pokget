@@ -30,9 +30,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/mail"
-	"pokget/internal/auth"
-	"pokget/internal/models"
-	"pokget/internal/service"
+	"rcard/internal/auth"
+	"rcard/internal/models"
+	"rcard/internal/service"
 	"strings"
 	"time"
 

@@ -156,7 +156,7 @@ func sendMailSecure(addr string, a smtp.Auth, from string, to []string, msg []by
 }
 
 func (s *MailService) SendConfirmationEmail(to, token string) error {
-	subject := "Verify your Pokget account"
+	subject := "Verify your Rcard account"
 	confirmURL := fmt.Sprintf("%s/auth/confirm?token=%s", s.BaseURL, token)
 
 	data := map[string]string{
@@ -232,7 +232,7 @@ const confirmEmailTemplate = `
 </head>
 <body>
     <div class="card">
-        <div class="logo">POKGET</div>
+        <div class="logo">RCARD</div>
         <h1>Welcome to the collection!</h1>
         <p>You're one step away from tracking your TCG portfolio like a pro. Click the button below to verify your email.</p>
         <a href="{{.ConfirmURL}}" class="btn">Verify Account</a>

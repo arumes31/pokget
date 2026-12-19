@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"strings"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type AlteredProvider struct {

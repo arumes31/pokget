@@ -30,7 +30,7 @@ import (
 	_ "image/png"  // Register PNG decoding with image.Decode.
 	"log/slog"
 	"net/http"
-	"pokget/internal/models"
+	"rcard/internal/models"
 	"strings"
 	"time"
 

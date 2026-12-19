@@ -8,7 +8,7 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/lib/pq"
 
-	"pokget/internal/service"
+	"rcard/internal/service"
 )
 
 type fixedEURRate struct {

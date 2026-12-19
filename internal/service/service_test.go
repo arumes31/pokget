@@ -29,7 +29,7 @@ import (
 	"net/http/httptest"
 	"net/smtp"
 	"os"
-	"pokget/internal/models"
+	"rcard/internal/models"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"

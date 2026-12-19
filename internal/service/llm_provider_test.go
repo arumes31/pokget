@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 var binderTestCards = []models.Card{{ID: "pikachu", Name: "Pikachu"}}

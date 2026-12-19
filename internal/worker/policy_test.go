@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/shopspring/decimal"

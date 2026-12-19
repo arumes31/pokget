@@ -11,8 +11,8 @@ import (
 	"os"
 	"time"
 
-	"pokget/internal/db"
-	"pokget/internal/service"
+	"rcard/internal/db"
+	"rcard/internal/service"
 )
 
 func main() {
@@ -50,7 +50,7 @@ func main() {
 		if err != nil {
 			continue
 		}
-		request.Header.Set("User-Agent", "pokget-phash-probe/1.0")
+		request.Header.Set("User-Agent", "rcard-phash-probe/1.0")
 		response, err := client.Do(request)
 		if err != nil {
 			continue

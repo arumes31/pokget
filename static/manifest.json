@@ -1,6 +1,6 @@
 {
-  "name": "Pokget TCG Portfolio",
-  "short_name": "Pokget",
+  "name": "Rcard TCG Portfolio",
+  "short_name": "Rcard",
   "description": "Scan, organize, value, and trade your TCG collection.",
   "id": "/",
   "start_url": "/",

@@ -39,10 +39,10 @@ import (
 	"strings"
 	"time"
 
-	"pokget/internal/claudedetect"
-	"pokget/internal/db"
-	"pokget/internal/models"
-	"pokget/internal/service"
+	"rcard/internal/claudedetect"
+	"rcard/internal/db"
+	"rcard/internal/models"
+	"rcard/internal/service"
 )
 
 const maxSampleImageBytes = 8 << 20
@@ -97,9 +97,9 @@ func main() {
 	seed := flag.Int64("seed", 0, "sampling seed; 0 uses the current time")
 	timeout := flag.Duration("timeout", 90*time.Second, "timeout for one scan")
 	asJSON := flag.Bool("json", false, "emit JSON instead of text")
-	baseURL := flag.String("base-url", "", "scan through this live Pokget server URL instead of the in-process pipeline")
-	email := flag.String("email", os.Getenv("POKGET_EMAIL"), "account email for -base-url (env POKGET_EMAIL)")
-	password := flag.String("password", os.Getenv("POKGET_PASSWORD"), "account password for -base-url (env POKGET_PASSWORD)")
+	baseURL := flag.String("base-url", "", "scan through this live Rcard server URL instead of the in-process pipeline")
+	email := flag.String("email", os.Getenv("RCARD_EMAIL"), "account email for -base-url (env RCARD_EMAIL)")
+	password := flag.String("password", os.Getenv("RCARD_PASSWORD"), "account password for -base-url (env RCARD_PASSWORD)")
 	hint := flag.String("hint", "", "language hint sent to the server: empty = sampled language, auto = automatic, or an explicit code")
 	imagePath := flag.String("image", "", "scan one local photo through -base-url instead of sampling the catalog")
 	expectedID := flag.String("expected-id", "", "expected catalog ID for -image")
@@ -559,7 +559,7 @@ func (e *imageStatusError) Error() string {
 func fetchImageOnce(ctx context.Context, client *http.Client, url string) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err == nil {
-		request.Header.Set("User-Agent", "pokget-scan-matrix/1.0")
+		request.Header.Set("User-Agent", "rcard-scan-matrix/1.0")
 	}
 	if err != nil {
 		return nil, err

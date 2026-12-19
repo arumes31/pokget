@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Git Bash otherwise rewrites container paths such as /tmp/pokget.dump into
+# Git Bash otherwise rewrites container paths such as /tmp/rcard.dump into
 # Windows host paths before invoking the Docker CLI. Linux runners ignore it.
 export MSYS_NO_PATHCONV=1
 
-image="${1:-pokget:verification}"
+image="${1:-rcard:verification}"
 suffix="${GITHUB_RUN_ID:-local}-$$"
-network="pokget-verify-${suffix}"
-database_container="pokget-verify-db-${suffix}"
-application_container="pokget-verify-app-${suffix}"
-database_user="pokget_verify"
-database_name="pokget_verify"
-database_password="pokget-verify-only-${suffix}"
+network="rcard-verify-${suffix}"
+database_container="rcard-verify-db-${suffix}"
+application_container="rcard-verify-app-${suffix}"
+database_user="rcard_verify"
+database_name="rcard_verify"
+database_password="rcard-verify-only-${suffix}"
 
 cleanup() {
   docker rm -f "${application_container}" "${database_container}" >/dev/null 2>&1 || true
@@ -23,8 +23,8 @@ trap cleanup EXIT
 docker image inspect "${image}" >/dev/null
 
 runtime_user="$(docker image inspect --format '{{.Config.User}}' "${image}")"
-if [[ "${runtime_user}" != "pokget" ]]; then
-  echo "expected production image user pokget, got ${runtime_user:-<empty>}" >&2
+if [[ "${runtime_user}" != "rcard" ]]; then
+  echo "expected production image user rcard, got ${runtime_user:-<empty>}" >&2
   exit 1
 fi
 
@@ -127,7 +127,7 @@ fi
 
 docker exec "${application_container}" wget -q --spider http://127.0.0.1:18066/health/live
 service_worker="$(docker exec "${application_container}" wget -qO- http://127.0.0.1:18066/sw.js)"
-if [[ "${service_worker}" != *pokget-* ]]; then
+if [[ "${service_worker}" != *rcard-* ]]; then
   echo "production service worker does not contain the expected cache name" >&2
   exit 1
 fi
@@ -232,11 +232,11 @@ if [[ "${schema_reconciled}" != "t" ]]; then
   exit 1
 fi
 
-docker exec "${database_container}" pg_dump -U "${database_user}" -d "${database_name}" -Fc -f /tmp/pokget.dump
-docker exec "${database_container}" createdb -U "${database_user}" pokget_restore
-docker exec "${database_container}" pg_restore -U "${database_user}" -d pokget_restore /tmp/pokget.dump
+docker exec "${database_container}" pg_dump -U "${database_user}" -d "${database_name}" -Fc -f /tmp/rcard.dump
+docker exec "${database_container}" createdb -U "${database_user}" rcard_restore
+docker exec "${database_container}" pg_restore -U "${database_user}" -d rcard_restore /tmp/rcard.dump
 
-restored_version="$(docker exec "${database_container}" psql -At -U "${database_user}" -d pokget_restore -c 'SELECT version FROM schema_migrations')"
+restored_version="$(docker exec "${database_container}" psql -At -U "${database_user}" -d rcard_restore -c 'SELECT version FROM schema_migrations')"
 if [[ "${restored_version}" != "41" ]]; then
   echo "backup/restore migration mismatch: restored_version=${restored_version}" >&2
   exit 1
@@ -259,8 +259,8 @@ normalized_schema_dump() {
     sed -E '/^\\(un)?restrict /d'
 }
 
-source_schema="$(normalized_schema_dump "${database_name}" pokget_source_schema)"
-restored_schema="$(normalized_schema_dump pokget_restore pokget_restored_schema)"
+source_schema="$(normalized_schema_dump "${database_name}" rcard_source_schema)"
+restored_schema="$(normalized_schema_dump rcard_restore rcard_restored_schema)"
 if [[ -z "${source_schema}" || -z "${restored_schema}" || "${source_schema}" != "${restored_schema}" ]]; then
   echo "backup/restore schema mismatch" >&2
   diff -u <(printf '%s\n' "${source_schema}") <(printf '%s\n' "${restored_schema}") >&2 || true

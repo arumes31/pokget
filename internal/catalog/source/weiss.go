@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	"github.com/PuerkitoBio/goquery"
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type WeissProvider struct {

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 func TestScanUploadErrorLogsIncludeRequestContext(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 // Fixed download latency isolates scheduling from upstream and disk variability.

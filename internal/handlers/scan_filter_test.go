@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 func TestCardsForGame(t *testing.T) {

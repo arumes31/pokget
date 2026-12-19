@@ -8,7 +8,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 func TestCatalogImageWorkerParallelBatch(t *testing.T) {

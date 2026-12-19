@@ -50,7 +50,7 @@ jobs:
           - name: handlers-catalog
             packages: ./internal/handlers ./internal/auth ./internal/middleware ./internal/catalog ./internal/catalog/source
           - name: core-cmd
-            packages: ./internal/db ./internal/worker ./internal/config ./internal/errors ./internal/models ./internal/claudedetect ./cmd/pokget
+            packages: ./internal/db ./internal/worker ./internal/config ./internal/errors ./internal/models ./internal/claudedetect ./cmd/rcard
     name: test (${{ matrix.name }})
     steps:
       - name: Checkout repository
@@ -86,7 +86,7 @@ jobs:
             packages: ./internal/auth ./internal/handlers ./internal/middleware
             args: ''
           - name: database-main
-            packages: ./internal/db ./cmd/pokget
+            packages: ./internal/db ./cmd/rcard
             args: ''
     name: race (${{ matrix.name }})
     steps:
@@ -125,7 +125,7 @@ jobs:
             echo "::error::Chrome or Chromium is not installed on the runner"
             exit 1
           fi
-          printf 'POKGET_CHROME_PATH=%s\n' "$chrome_path" >> "$GITHUB_ENV"
+          printf 'RCARD_CHROME_PATH=%s\n' "$chrome_path" >> "$GITHUB_ENV"
       - name: Run rendered mobile and service-worker tests
         run: go test -timeout=3m -count=1 -v ./cmd/ui_scan_test
 
@@ -183,7 +183,7 @@ jobs:
             go install github.com/securego/gosec/v2/cmd/gosec@5eb1d104ef85ff2c905c877eb600e8c1dee33a22
           fi
           export CGO_ENABLED=1
-          "$(go env GOPATH)/bin/gosec" ./...
+          "$(go env GOPATH)/bin/gosec" -exclude-dir=rust ./...
 
   js-assets:
     runs-on: ubuntu-latest
@@ -208,6 +208,24 @@ jobs:
           npm run build:static
           npm run check:static
 
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: rust:1-bookworm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.inputs.target_branch || github.sha }}
+          persist-credentials: false
+      - name: Test the Rust port
+        working-directory: rust
+        run: cargo test --locked
+      - name: Build release binaries
+        working-directory: rust
+        run: cargo build --release --locked
+
   container-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -224,22 +242,22 @@ jobs:
         with:
           context: .
           load: true
-          tags: pokget:verification
-          cache-from: type=gha,scope=pokget
-          cache-to: type=gha,mode=max,scope=pokget,ignore-error=true
+          tags: rcard:verification
+          cache-from: type=gha,scope=rcard
+          cache-to: type=gha,mode=max,scope=rcard,ignore-error=true
       - name: Scan production image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: pokget:verification
+          image-ref: rcard:verification
           format: table
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
       - name: Verify runtime, migrations, and backup restore
-        run: bash scripts/container-smoke.sh pokget:verification
+        run: bash scripts/container-smoke.sh rcard:verification
 
   docker:
-    needs: [test, race, browser, lint, security, js-assets, container-smoke]
+    needs: [test, race, browser, lint, security, js-assets, rust, container-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' }}
@@ -312,8 +330,8 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=pokget
-          cache-to: type=gha,mode=max,scope=pokget,ignore-error=true
+          cache-from: type=gha,scope=rcard
+          cache-to: type=gha,mode=max,scope=rcard,ignore-error=true
           sbom: true
           provenance: mode=max
 

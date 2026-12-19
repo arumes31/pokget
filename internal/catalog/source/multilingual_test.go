@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 func TestTCGdexMultilingualSnapshot(t *testing.T) {

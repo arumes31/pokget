@@ -6,8 +6,8 @@ import (
 	"mime"
 	"net/http"
 
-	"pokget/internal/auth"
-	"pokget/internal/service"
+	"rcard/internal/auth"
+	"rcard/internal/service"
 )
 
 const maxScanRequestBytes int64 = 10 << 20

@@ -3,7 +3,7 @@ package service
 import (
 	"strings"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 // printedSetTotal returns the denominator of a printed collector fraction

@@ -41,7 +41,7 @@ jobs:
 
       - name: Validate live provider contract
         env:
-          POKGET_CATALOG_SOURCE: ${{ matrix.source }}
+          RCARD_CATALOG_SOURCE: ${{ matrix.source }}
         run: >-
           go test -tags=integration -count=1
           -run '^TestDefaultProvidersLive$'

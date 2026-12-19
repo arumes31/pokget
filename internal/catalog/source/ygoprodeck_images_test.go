@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 func TestYGOPRODeckAttachesPrintingScan(t *testing.T) {

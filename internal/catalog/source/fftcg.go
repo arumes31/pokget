@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 // FFTCGProvider imports the Final Fantasy Trading Card Game catalog from Square Enix's official database.

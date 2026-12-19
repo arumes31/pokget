@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 func TestParsePriceAcceptsUSAndGermanNotation(t *testing.T) {

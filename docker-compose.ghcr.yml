@@ -1,7 +1,7 @@
 services:
-  pokget_app:
-    container_name: pokget_app
-    image: ghcr.io/arumes31/pokget:latest
+  rcard_app:
+    container_name: rcard_app
+    image: ghcr.io/arumes31/rcard:latest
     ports:
       - "${APP_PORT:-18066}:${APP_PORT:-18066}"
     environment:
@@ -43,7 +43,7 @@ services:
       - SMTP_PORT=${SMTP_PORT:-587}
       - SMTP_USER=${SMTP_USER}
       - SMTP_PASS=${SMTP_PASS}
-      - SMTP_FROM=${SMTP_FROM:-no-reply@pokget.com}
+      - SMTP_FROM=${SMTP_FROM:-no-reply@rcard.com}
       - TRUST_PROXY=${TRUST_PROXY:-false}
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
       - TRUST_CLOUDFLARE=${TRUST_CLOUDFLARE:-false}

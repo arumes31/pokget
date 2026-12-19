@@ -66,7 +66,7 @@
             <h3 data-i18n class="text-xl font-bold text-zinc-100">This binder is empty</h3>
             <p data-i18n class="text-sm mt-2 max-w-sm leading-6 text-zinc-600 dark:text-zinc-300">Choose a card in your vault, open its edit menu, and assign it to this binder.</p>
             <button data-i18n type="button" class="btn-primary mt-5" hx-get="/dashboard" hx-target="#main-content" hx-push-url="/?view=home"
-                hx-on::before-request="window.dispatchEvent(new CustomEvent('pokget-view-change', { detail: { view: 'home' } }))">Open your vault</button>
+                hx-on::before-request="window.dispatchEvent(new CustomEvent('rcard-view-change', { detail: { view: 'home' } }))">Open your vault</button>
         </div>
         {{ end }}
     </div>

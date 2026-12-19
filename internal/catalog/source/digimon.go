@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type DigimonCardIOProvider struct {

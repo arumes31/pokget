@@ -36,11 +36,11 @@ import (
 	"strings"
 	"time"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 const (
-	defaultOllamaHost    = "pokget_ollama"
+	defaultOllamaHost    = "rcard_ollama"
 	defaultOllamaModel   = "qwen2.5:1.5b"
 	defaultLLMNumPredict = 128
 	defaultLLMNumContext = 2048

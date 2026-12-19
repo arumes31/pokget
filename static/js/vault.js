@@ -1,4 +1,4 @@
-// Pokget Vault Interactive Logic
+// Rcard Vault Interactive Logic
 
 // BUG-M07 FIX: Guard flag to prevent double initialization when both
 // DOMContentLoaded and HTMX afterSwap events fire. Previously, vault.js
@@ -67,13 +67,13 @@ function currentView() {
 }
 
 function syncActiveView() {
-	window.dispatchEvent(new CustomEvent('pokget-view-change', {
+	window.dispatchEvent(new CustomEvent('rcard-view-change', {
 		detail: { view: currentView() }
 	}));
 }
 
 function syncScannerState() {
-	window.dispatchEvent(new CustomEvent('pokget-scanner-state', {
+	window.dispatchEvent(new CustomEvent('rcard-scanner-state', {
 		detail: { loaded: Boolean(document.querySelector('#main-content .scanner-shell, #main-content .card-tools')) }
 	}));
 }
@@ -83,7 +83,7 @@ let failedNavigationRequest = null;
 
 function clearNavigationError() {
 	failedNavigationRequest = null;
-	window.dispatchEvent(new CustomEvent('pokget-navigation-clear'));
+	window.dispatchEvent(new CustomEvent('rcard-navigation-clear'));
 }
 
 document.body.addEventListener('htmx:beforeRequest', (event) => {
@@ -110,7 +110,7 @@ function navigationFailed(event) {
 	failedNavigationRequest = activeNavigationRequest;
 	syncActiveView();
 	syncScannerState();
-	window.dispatchEvent(new CustomEvent('pokget-navigation-error', {
+	window.dispatchEvent(new CustomEvent('rcard-navigation-error', {
 		detail: { message: 'Could not load this page. Check your connection and try again.' }
 	}));
 }
@@ -230,11 +230,11 @@ function initHeartbeat() {
 
 			if (response.ok) {
 				const data = await response.json();
-				console.log(`[Pokget] Heartbeat successful. XP: ${data.xp}, Rank: ${data.rank}`);
+				console.log(`[Rcard] Heartbeat successful. XP: ${data.xp}, Rank: ${data.rank}`);
 				// Optional: Show a subtle notification or update UI
 			}
 		} catch (err) {
-			console.error('[Pokget] Heartbeat failed', err);
+			console.error('[Rcard] Heartbeat failed', err);
 		}
 	}, HEARTBEAT_INTERVAL);
 }

@@ -24,7 +24,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"pokget/internal/auth"
+	"rcard/internal/auth"
 	"strconv"
 	"strings"
 	"unicode/utf8"

@@ -1,20 +1,20 @@
 <p align="center">
-  <img src="assets/readme/hero.svg?v=2" width="100%" alt="Pokget: scan a trading card, match the exact printing from a local catalog of 30 games, and track what it is worth.">
+  <img src="assets/readme/hero.svg?v=3" width="100%" alt="Rcard: scan a trading card, match the exact printing from a local catalog of 30 games, and track what it is worth.">
 </p>
 
 <p align="center">
-  <a href="https://github.com/arumes31/pokget/actions/workflows/pipeline.yml"><img src="https://github.com/arumes31/pokget/actions/workflows/pipeline.yml/badge.svg?branch=main" alt="CI/CD Pipeline"></a>
-  <img src="https://img.shields.io/badge/Go-1.27.5-00ADD8?logo=go&logoColor=white" alt="Go 1.27.5">
+  <a href="https://github.com/arumes31/rcard/actions/workflows/pipeline.yml"><img src="https://github.com/arumes31/rcard/actions/workflows/pipeline.yml/badge.svg?branch=main" alt="CI/CD Pipeline"></a>
+  <img src="https://img.shields.io/badge/Rust-2024-B7410E?logo=rust&logoColor=white" alt="Rust 2024 edition">
   <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 18">
   <img src="https://img.shields.io/badge/HTMX-2-3366CC?logo=htmx&logoColor=white" alt="HTMX 2">
   <img src="https://img.shields.io/badge/license-MIT-593997" alt="MIT License">
 </p>
 
-# Pokget
+# Rcard
 
-**Pokget** is a self-hosted vault for trading card collectors. Point your phone at a
+**Rcard** is a self-hosted vault for trading card collectors. Point your phone at a
 card, and the server identifies the exact printing from a local catalog, prices it in
-EUR and USD, and files it in your collection. It runs as one Go container next to
+EUR and USD, and files it in your collection. It runs as one Rust container next to
 PostgreSQL.
 
 <p align="center">
@@ -44,17 +44,17 @@ PostgreSQL.
 
 | Layer | Technology |
 | :--- | :--- |
-| Server | Go 1.27.5, `net/http` with gorilla/mux, sessions and CSRF; built with `CGO_ENABLED=0` |
-| Views | Server-rendered `html/template`, HTMX 2.0 and Alpine 3.17, Tailwind CSS 4.3 |
+| Server | Rust (edition 2024): axum, tokio, sqlx; static musl binaries. Sessions, CSRF cookies and templates stay compatible with the earlier Go server |
+| Views | Server-rendered Go-`html/template`-compatible templates (`rust/src/gotmpl.rs`), HTMX 2.0 and Alpine 3.17, Tailwind CSS 4.3 |
 | Client | Vanilla JavaScript, installable PWA with a service worker; every asset is served locally |
-| Database | PostgreSQL 18, plain SQL migrations (golang-migrate) |
-| Recognition | Claude Vision on the server, perceptual hashes (goimagehash) as the tie-break |
+| Database | PostgreSQL 18, plain SQL migrations (golang-migrate compatible runner) |
+| Recognition | Claude Vision on the server, perceptual hashes (a bit-exact goimagehash port) as the tie-break |
 | Tooling | Node.js 26 for asset builds and JavaScript tests, chromedp for browser tests, Docker and GitHub Actions |
 
 ## 🧱 Project architecture
 
 <p align="center">
-  <img src="assets/readme/architecture.svg" width="100%" alt="Architecture: the browser PWA talks to one Go container. Requests pass security middleware, then handlers and services; background workers sync catalog, images and prices. The container stores data in PostgreSQL 18 and calls the Claude API and public catalog and price feeds.">
+  <img src="assets/readme/architecture.svg" width="100%" alt="Architecture: the browser PWA talks to one Rust container. Requests pass security middleware, then handlers and services; background workers sync catalog, images and prices. The container stores data in PostgreSQL 18 and calls the Claude API and public catalog and price feeds.">
 </p>
 
 One process serves the UI and runs the background workers. A request passes the
@@ -96,8 +96,16 @@ docker compose -f docker-compose.ghcr.yml pull
 docker compose -f docker-compose.ghcr.yml up -d
 ```
 
-Choose a published tag or digest with `POKGET_IMAGE`. A PR does not publish `latest`;
+Choose a published tag or digest with `RCARD_IMAGE`. A PR does not publish `latest`;
 use a source build to test unmerged changes.
+
+### Upgrading from Pokget
+
+Rcard was called Pokget. The image is now `ghcr.io/arumes31/rcard` and the app
+container is `rcard_app`; stop the old `pokget_app` container before starting it.
+Stored data keeps its old names on purpose, so an upgrade needs no migration: the
+database service, name and user stay `pokget_db`/`pokget_user`, sessions stay valid,
+and browsers keep their saved language, theme and scanner settings.
 
 ### Claude Vision
 
@@ -119,20 +127,20 @@ runs one scan at a time. Scans stay cancellable when the caller disconnects.
 
 ### Manual setup
 
-Install Go 1.27.5+ and Node.js 26. No C/C++ compiler is required. PostgreSQL must be
+Install Rust (stable, edition 2024) and Node.js 26. PostgreSQL must be
 reachable; Chromium is needed for browser tests and headless scraping. Build the
 bundled static assets with `npm ci --ignore-scripts` followed by `npm run build:static`.
 
 Export the required `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and
-`SESSION_KEY` variables before `go run ./cmd/pokget`. **Native Go does not read
-`.env` automatically.** Adapt the template's Compose URLs to localhost and your
+`SESSION_KEY` variables before `cargo run --release --manifest-path rust/Cargo.toml`. **The
+native binary does not read `.env` automatically.** Adapt the template's Compose URLs to localhost and your
 actual database port; see [the native configuration guide](CONFIGURATION.md#native-processes).
 Logs use readable `key=value` text by default; use `LOG_FORMAT=json` for a
 structured-log collector.
 
 ### Install on a phone
 
-Install Pokget as an app to drop the browser bar:
+Install Rcard as an app to drop the browser bar:
 
 * **iOS (Safari)**: **Share** → **Add to Home Screen** → **Add**, then launch it from the home screen.
 * **Android (Chrome)**: **⋮** → **Install app** (or **Add to Home Screen**).
@@ -141,7 +149,7 @@ Install Pokget as an app to drop the browser bar:
 
 | Path | Responsibility |
 | :--- | :--- |
-| `cmd/pokget` | The server: routes, middleware wiring, workers, health endpoints. |
+| `cmd/rcard` | The server: routes, middleware wiring, workers, health endpoints. |
 | `cmd/catalog`, `cmd/pricegaps`, `cmd/scan_matrix`, `cmd/ui_scan_test` | Operator and verification tools: catalog sync, price coverage, detection accuracy, end-to-end scan. |
 | `internal/auth` | Middleware, hashing, rate limiting, session management. |
 | `internal/handlers` | HTMX-driven logic for dashboard, scan API and sharing. |
@@ -198,10 +206,10 @@ with physical printings of the same name.
 The application syncs on its own schedule. Operators can also run:
 
 ```bash
-go run ./cmd/catalog sync --game all --mode full
-go run ./cmd/catalog status
-go run ./cmd/catalog verify
-go run ./cmd/catalog images
+docker exec rcard_app ./catalog sync --game all --mode full
+docker exec rcard_app ./catalog status
+docker exec rcard_app ./catalog verify
+docker exec rcard_app ./catalog images
 ```
 
 The first full import can take substantial time and disk space because it downloads large catalogs and reference images. Public sources can change or be temporarily unavailable, and no free public source can guarantee every language, promotional printing, or future physical variant. Sync history and verification commands make such gaps visible.
@@ -255,7 +263,7 @@ EUR for TCGplayer-only cards comes from the daily ECB rate and is marked as esti
 Altered and Duel Masters have no marketplace with public prices. Bulk exports (Scryfall,
 YGOPRODeck, TCGCSV) run at
 startup and every `PRICE_BULK_INTERVAL_HOURS` (default 24); tracked cards refresh every
-`PRICE_SYNC_INTERVAL_MINUTES` (default 60). `go run ./cmd/pricegaps` reports coverage per
+`PRICE_SYNC_INTERVAL_MINUTES` (default 60). `docker exec rcard_app ./pricegaps` reports coverage per
 game, language and rarity.
 
 ## 🔒 Security
@@ -287,7 +295,7 @@ build needs them, so template escaping is the XSS defence. See
 
 ## 📏 Coding standards
 
-* Go code passes `gofmt` and `golangci-lint`; SQL always uses placeholders, and every query on a user-owned row binds `user_id`.
+* Rust code passes `cargo test`; the Go reference code passes `gofmt` and `golangci-lint`; SQL always uses placeholders, and every query on a user-owned row binds `user_id`.
 * Templates rely on `html/template` escaping: no `template.HTML`, no `x-html`, no user text inside Alpine expressions.
 * Static assets are hosted locally and referenced with `?v={{ .BuildVersion }}`; a test fails otherwise.
 * User-visible strings are translatable: `data-i18n` in templates and a German entry in `static/js/i18n.js`.
@@ -298,12 +306,14 @@ build needs them, so template escaping is the XSS defence. See
 
 | Suite | Command |
 | :--- | :--- |
-| Go unit tests | `go test -timeout=10m -count=1 ./...` |
+| Rust unit tests | `cargo test --locked --manifest-path rust/Cargo.toml` |
+| Go/Rust parity replay (rust-anything) | see [rust/harness/README.md](rust/harness/README.md) |
+| Go reference tests | `go test -timeout=10m -count=1 ./...` |
 | Race detector | `go test -race -timeout=8m -count=1 ./internal/service` |
-| Browser (chromedp, needs `POKGET_CHROME_PATH`) | `go test -timeout=3m -count=1 -v ./cmd/ui_scan_test` |
+| Browser (chromedp, needs `RCARD_CHROME_PATH`) | `go test -timeout=3m -count=1 -v ./cmd/ui_scan_test` |
 | JavaScript, translations, asset build | `npm run build:static && npm run check:static && npm run test:static` |
-| Production container | `docker build -t pokget:verification . && bash scripts/container-smoke.sh pokget:verification` |
-| Price coverage gate | `go run ./cmd/pricegaps -fail-under-usd 80 -fail-under-eur 80` |
+| Production container | `docker build -t rcard:verification . && bash scripts/container-smoke.sh rcard:verification` |
+| Price coverage gate | `./pricegaps -fail-under-usd 80 -fail-under-eur 80` (in the container) |
 
 The container gate starts PostgreSQL on an isolated network, applies every migration,
 checks the application health and runtime dependencies, then verifies a complete

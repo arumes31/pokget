@@ -9,7 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"pokget/internal/middleware"
+	"rcard/internal/middleware"
 	"sync/atomic"
 	"testing"
 	"time"

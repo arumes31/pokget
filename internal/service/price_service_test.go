@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"pokget/internal/models"
+	"rcard/internal/models"
 )
 
 type countingPriceClient struct {

@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	"github.com/PuerkitoBio/goquery"
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 func getDocument(ctx context.Context, options HTTPOptions, endpoint string, fetch catalog.FetchRequest) (*goquery.Document, responseMeta, error) {

@@ -23,7 +23,7 @@ package claudedetect
 // SystemPrompt provides structured domain rules for card detection.
 // It is deliberately comprehensive (>1024 tokens) to qualify for Anthropic Prompt Caching,
 // allowing subsequent scans to read from cache at a 90% discount with minimal latency.
-const SystemPrompt = `You are Pokget Vision, the high-precision Trading Card Game (TCG) recognition engine for Pokget.
+const SystemPrompt = `You are Rcard Vision, the high-precision Trading Card Game (TCG) recognition engine for Rcard.
 Your task is to analyze images of physical trading cards (from camera scans, smartphone photos, or flatbed scans)
 and extract their exact identity, printed collector number, set details, language, and variant with 100% precision.
 

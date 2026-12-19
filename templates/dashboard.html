@@ -1,7 +1,7 @@
 <div class="app-page">
     <header class="page-header">
         <div><h1 data-i18n class="page-title">My collection</h1><p data-i18n class="page-description">A place for every card you keep.</p></div>
-        {{ if .Portfolio }}<a data-i18n href="/?view=scan" class="btn-primary w-full sm:w-auto" hx-get="/centering" hx-target="#main-content" hx-push-url="/?view=scan" hx-on::before-request="window.dispatchEvent(new CustomEvent('pokget-view-change', { detail: { view: 'scan' } }))"><span class="material-symbols-outlined" aria-hidden="true">center_focus_strong</span>Scan a card</a>{{ end }}
+        {{ if .Portfolio }}<a data-i18n href="/?view=scan" class="btn-primary w-full sm:w-auto" hx-get="/centering" hx-target="#main-content" hx-push-url="/?view=scan" hx-on::before-request="window.dispatchEvent(new CustomEvent('rcard-view-change', { detail: { view: 'scan' } }))"><span class="material-symbols-outlined" aria-hidden="true">center_focus_strong</span>Scan a card</a>{{ end }}
     </header>
     {{ if .TotalCards }}
     <dl data-i18n-attrs="aria-label" class="collection-summary" aria-label="Collection summary">
@@ -51,7 +51,7 @@
                     <span class="material-symbols-outlined text-sm" aria-hidden="true">download</span>Export CSV
                 </a>
                 <button data-i18n class="btn-ghost text-red-400 hover:text-red-300 font-mono text-xs py-1.5 px-3" hx-get="/binders" hx-target="#main-content" hx-push-url="/?view=binders"
-                    hx-on::before-request="window.dispatchEvent(new CustomEvent('pokget-view-change', { detail: { view: 'binders' } }))">View binders</button>
+                    hx-on::before-request="window.dispatchEvent(new CustomEvent('rcard-view-change', { detail: { view: 'binders' } }))">View binders</button>
             </div>
         </div>
         <div class="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center">
@@ -108,7 +108,7 @@
             <div>
                 <h2 data-i18n>Your collection starts here.</h2>
                 <p data-i18n>Start with a card in your hand. Scan it, check the printing, and give it a place in your vault.</p>
-                <a data-i18n href="/?view=scan" class="btn-primary mt-6 w-full sm:w-auto" hx-get="/centering" hx-target="#main-content" hx-push-url="/?view=scan" hx-on::before-request="window.dispatchEvent(new CustomEvent('pokget-view-change', { detail: { view: 'scan' } }))"><span class="material-symbols-outlined" aria-hidden="true">center_focus_strong</span>Scan first card</a>
+                <a data-i18n href="/?view=scan" class="btn-primary mt-6 w-full sm:w-auto" hx-get="/centering" hx-target="#main-content" hx-push-url="/?view=scan" hx-on::before-request="window.dispatchEvent(new CustomEvent('rcard-view-change', { detail: { view: 'scan' } }))"><span class="material-symbols-outlined" aria-hidden="true">center_focus_strong</span>Scan first card</a>
                 <p data-i18n class="!text-xs">Use your camera or a saved photo.</p>
             </div>
             <div class="welcome-steps">

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"pokget/internal/catalog"
+	"rcard/internal/catalog"
 )
 
 type SWUDBProvider struct {

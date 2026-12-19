@@ -8,8 +8,8 @@ import (
 	"os"
 	"time"
 
-	"pokget/internal/claudedetect"
-	"pokget/internal/service"
+	"rcard/internal/claudedetect"
+	"rcard/internal/service"
 )
 
 func main() {
