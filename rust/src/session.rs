@@ -262,7 +262,7 @@ mod tests {
 
 #[cfg(test)]
 #[test]
-#[ignore = "prints a cookie for the Go cross-check in rust/testdata/gocookie"]
+#[ignore = "prints a cookie for the Go cross-check in rust/harness/mint"]
 fn print_rust_cookie() {
     let c = Codec::new("0123456789abcdef0123456789abcdef-test-key");
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
