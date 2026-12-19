@@ -9,3 +9,5 @@ rust/harness/creds.env text eol=lf
 rust/testdata/** text eol=lf
 rust/src/** text eol=lf
 rust/harness/mint/** text eol=lf
+rust/src/**/*.png binary
+rust/src/**/*.jpg binary
