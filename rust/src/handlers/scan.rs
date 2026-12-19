@@ -245,8 +245,8 @@ async fn execute_scan(app: &App, log: &ScanLog, req: Request, uid: &str) -> Resp
         log.warn("APIScan: Rejected unreadable image", &[("error", &e.to_string())]);
         return http_error(StatusCode::BAD_REQUEST, "Invalid scan request");
     }
-    // shortcut: the scan photo store (stageScanPhoto) is not ported, so no scan_id
-    // token is returned; port it with the portfolio photo handlers.
+    // Keep the uploaded image briefly so saving the card attaches exactly this photo.
+    let scan_photo_token = crate::service::photos::global().stage_scan(uid, &file);
 
     let mut currency = String::new();
     if let (Some(db), false) = (&app.db, uid.is_empty()) {
@@ -285,13 +285,13 @@ async fn execute_scan(app: &App, log: &ScanLog, req: Request, uid: &str) -> Resp
             return detection_error(&e);
         }
     };
-    let mut res = (StatusCode::OK, scan_json(&result, &currency, diagnostics)).into_response();
+    let mut res = (StatusCode::OK, scan_json(&result, &currency, diagnostics, &scan_photo_token)).into_response();
     res.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
     res
 }
 
 /// The JSON body executeScan encodes (json.NewEncoder(w).Encode(resp)).
-pub fn scan_json(result: &DetectionResult, currency: &str, diagnostics: bool) -> String {
+pub fn scan_json(result: &DetectionResult, currency: &str, diagnostics: bool, scan_id: &str) -> String {
     let num = |f: f64| Value::Number(serde_json::Number::from_f64(f).unwrap_or_else(|| 0.into()));
     let top: Vec<Value> = result
         .top_matches
@@ -331,6 +331,9 @@ pub fn scan_json(result: &DetectionResult, currency: &str, diagnostics: bool) ->
         if let Some(img) = &result.processed_image {
             resp.insert("processed_image", text(&format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(img))));
         }
+    }
+    if !scan_id.is_empty() {
+        resp.insert("scan_id", text(scan_id));
     }
     let body: Vec<String> = resp.iter().map(|(k, v)| format!("{}:{v}", go_str(k))).collect();
     format!("{{{}}}\n", body.join(","))
@@ -390,8 +393,9 @@ mod tests {
             conflict: Some(Conflict { field: "language".into(), selected: "eng".into(), detected: "deu".into() }),
         };
         assert_eq!(
-            scan_json(&r, "EUR", false),
+            scan_json(&r, "EUR", false, ""),
             "{\"collector_number\":\"4/102\",\"confidence\":99,\"conflict\":{\"field\":\"language\",\"selected\":\"eng\",\"detected\":\"deu\"},\"detected\":\"Glurak \\u0026 Co\",\"id\":\"c1\",\"image_url\":\"\",\"language\":\"de\",\"needs_review\":true,\"price\":12.5,\"set\":\"BS\",\"status\":\"language_conflict\",\"text\":\"Glurak 4/102\",\"top_matches\":[{\"collector_number\":\"4/102\",\"confidence\":99,\"id\":\"c1\",\"image_url\":\"\",\"language\":\"de\",\"name\":\"Glurak \\u0026 Co\",\"needs_review\":true,\"price\":12.5,\"rarity\":\"\",\"set\":\"\",\"variant\":\"\"}]}\n"
         );
+        assert!(scan_json(&r, "EUR", false, "ab12").contains(",\"scan_id\":\"ab12\",\"set\":"));
     }
 }

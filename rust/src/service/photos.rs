@@ -1,5 +1,4 @@
 //! internal/service/photo_store.go: collectors' own card photos on disk.
-#![allow(dead_code)] // the write side is used by the scan/portfolio ports
 use std::{
     collections::HashSet,
     fs,
@@ -305,6 +304,27 @@ fn cleanup_staging(dir: &Path) {
     }
 }
 
+/// scanPhotoTokenBytes makes the staged photo token unguessable.
+const SCAN_TOKEN_BYTES: usize = 12;
+
+impl PhotoStore {
+    /// stageScanPhoto (handlers/portfolio_photo.go): keeps the uploaded scan image so the
+    /// saved card can get exactly this photo; "" when disabled or the image cannot be stored.
+    pub fn stage_scan(&self, user_id: &str, image: &[u8]) -> String {
+        if !self.enabled() || image.is_empty() || user_id.is_empty() {
+            return String::new();
+        }
+        let token = hex::encode(rand::random::<[u8; SCAN_TOKEN_BYTES]>());
+        match self.stage(user_id, &token, image) {
+            Ok(t) => t,
+            Err(e) => {
+                crate::log::log(crate::log::Level::Debug, "Scan photo: cannot stage the uploaded image", &[("error", &e)]);
+                String::new()
+            }
+        }
+    }
+}
+
 /// photoContentType (portfolio_photo.go).
 pub fn content_type(relative: &str) -> &'static str {
     let ext = relative.rsplit_once('.').map(|(b, e)| if b.ends_with('/') || e.contains('/') { "" } else { e }).unwrap_or("");
@@ -386,6 +406,41 @@ mod tests {
         assert!(fs::read_dir(Path::new(&dir).join("staging/user-1")).unwrap().count() <= MAX_STAGED);
         s.remove_user("user-1").unwrap();
         assert!(!Path::new(&dir).join("staging/user-1").exists());
+        assert!(s.remove_user("../user-2").is_err());
+
+        // A rolled-back deletion gets its photos back; a committed one loses them.
+        s.stage("user-3", "token", &jpeg("card")).unwrap();
+        let staged = Path::new(&dir).join("staging/user-3/token.jpg");
+        let restore = s.trash_user("user-3").unwrap();
+        assert!(!staged.exists());
+        restore();
+        assert!(staged.exists());
+        let _ = s.trash_user("user-3").unwrap();
+        s.erase_user("user-3").unwrap();
+        assert_eq!(fs::read_dir(Path::new(&dir).join("trash")).unwrap().count(), 0);
+        // A start finishes an erasure whose removal failed.
+        let pending = Path::new(&dir).join(format!("trash/user-4{ERASED_SUFFIX}"));
+        fs::create_dir_all(&pending).unwrap();
+        PhotoStore::new(&dir);
+        assert!(!pending.exists());
+        // A write that arrives after the account was erased leaves nothing behind.
+        s.erase_user("user-1").unwrap();
+        assert!(s.stage("user-1", "late", &jpeg("card")).is_err());
+        assert!(s.stage_scan("user-1", &jpeg("card")).is_empty());
+        assert!(!Path::new(&dir).join("staging/user-1").exists());
+        assert!(s.trash_user("../x").is_err());
+        assert!(PhotoStore::new("").trash_user("../x").is_ok());
+    }
+
+    #[test]
+    fn stage_scan_returns_a_promotable_token() {
+        let s = PhotoStore::new(&tmp("scan"));
+        let t = s.stage_scan("user-1", &jpeg("card"));
+        assert_eq!(t.len(), 24);
+        assert_eq!(s.promote("user-1", &t, "item-1").unwrap(), "items/user-1/item-1.jpg");
+        assert!(s.stage_scan("", &jpeg("card")).is_empty());
+        assert!(s.stage_scan("user-1", b"not an image").is_empty());
+        assert!(PhotoStore::new("").stage_scan("user-1", &jpeg("card")).is_empty());
     }
 
     #[test]

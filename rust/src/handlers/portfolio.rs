@@ -10,7 +10,7 @@ use crate::{
     gotmpl::V,
     log,
     models::Card,
-    service::{audit, gamification as game, llm},
+    service::{audit, gamification as game, llm, photos},
     web::http_error,
 };
 use axum::{
@@ -209,7 +209,7 @@ pub async fn add_card(State(app): State<App>, req: Request) -> Response {
             }
         }
     }
-    let inserted: Result<String, _> = sqlx::query_scalar(
+    let item_id: Result<String, _> = sqlx::query_scalar(
         "
 		INSERT INTO portfolio (user_id, card_id, binder_id, notes, custom_price, condition, format)
 		VALUES ($1::uuid, $2, NULLIF($3, '')::UUID, $4, $5, $6, $7)
@@ -224,17 +224,45 @@ pub async fn add_card(State(app): State<App>, req: Request) -> Response {
     .bind("Raw")
     .fetch_one(db)
     .await;
-    if let Err(e) = inserted {
-        log::error("Failed to add card to portfolio", &[("error", &e.to_string())]);
-        return http_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to add card");
-    }
-    // shortcut: attachScanPhoto (scan_id) needs the PhotoStore port; until then the
-    // staged scan photo is not linked. Scan staging is not ported either, so no token exists.
+    let item_id = match item_id {
+        Ok(id) => id,
+        Err(e) => {
+            log::error("Failed to add card to portfolio", &[("error", &e.to_string())]);
+            return http_error(StatusCode::INTERNAL_SERVER_ERROR, "Failed to add card");
+        }
+    };
+    // The scanner staged the photo it uploaded for detection; attach it to the new item.
+    attach_scan_photo(db, &uid, &item_id, form.get("scan_id").trim()).await;
     if let Err(e) = game::add_xp(Some(db), &uid, PORTFOLIO_ADD_XP).await {
         log::warn("Failed to award portfolio XP", &[("user_id", &uid), ("error", &e)]);
     }
     game::check_for_badges(db, &uid).await;
     reply(StatusCode::OK, Some(r#"{"notify": {"msg": "Asset Secured: Card added to Vault (+100 XP)", "type": "success"}}"#), None, String::new())
+}
+
+/// attachScanPhoto (portfolio_photo.go): moves a staged scan photo onto the saved item.
+async fn attach_scan_photo(db: &PgPool, uid: &str, item_id: &str, token: &str) {
+    let store = photos::global();
+    if token.is_empty() || !store.enabled() {
+        return;
+    }
+    let relative = match store.promote(uid, token, item_id) {
+        Ok(r) => r,
+        Err(e) => {
+            log::warn("Portfolio photo: cannot store the scan photo", &[("item_id", item_id), ("error", &e)]);
+            return;
+        }
+    };
+    let r = sqlx::query("\n\t\tUPDATE portfolio SET photo_path = $1, photo_updated_at = NOW()\n\t\tWHERE id = $2::uuid AND user_id = $3::uuid")
+        .bind(&relative)
+        .bind(item_id)
+        .bind(uid)
+        .execute(db)
+        .await;
+    if let Err(e) = r {
+        log::warn("Portfolio photo: cannot link the scan photo", &[("item_id", item_id), ("error", &e.to_string())]);
+        let _ = store.remove(&relative);
+    }
 }
 
 pub async fn heartbeat(State(app): State<App>, req: Request) -> Response {
@@ -320,8 +348,13 @@ pub async fn delete_item(State(app): State<App>, req: Request) -> Response {
         Ok(d) => d,
         Err(r) => return r,
     };
-    // shortcut: Go reads photo_path here and removes the file after the delete; that
-    // needs the PhotoStore port, so a stored photo file is left on disk for now.
+    // Remember the stored photo so deleting the card also removes the file.
+    let stored_photo: String = sqlx::query_scalar("SELECT COALESCE(photo_path, '') FROM portfolio WHERE id = $1::uuid AND user_id = $2::uuid")
+        .bind(&item_id)
+        .bind(&uid)
+        .fetch_one(db)
+        .await
+        .unwrap_or_default();
     let r = sqlx::query("DELETE FROM portfolio WHERE id = $1::uuid AND user_id = $2::uuid").bind(&item_id).bind(&uid).execute(db).await;
     if let Err(res) = affected(r, "Failed to delete portfolio item", item_not_found, internal()) {
         return res;
@@ -329,6 +362,11 @@ pub async fn delete_item(State(app): State<App>, req: Request) -> Response {
     // Take back the XP the add granted, so add/delete loops cannot farm rank.
     if let Err(e) = game::revoke_xp(Some(db), &uid, PORTFOLIO_ADD_XP).await {
         log::warn("Failed to revoke portfolio XP", &[("user_id", &uid), ("error", &e)]);
+    }
+    if !stored_photo.is_empty() {
+        if let Err(e) = photos::global().remove(&stored_photo) {
+            log::warn("Failed to remove the card photo", &[("item_id", &item_id), ("error", &e)]);
+        }
     }
     audit::log(&app, &uid, "delete_portfolio_item", Some(json!({"item_id": item_id})));
     reply(StatusCode::OK, Some(r#"{"notify":{"msg":"Card removed from vault","type":"success"}}"#), TEXT, "Item deleted successfully!".into())
