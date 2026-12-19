@@ -1,6 +1,7 @@
 mod config;
 mod db;
 mod routes;
+mod session;
 
 use std::time::UNIX_EPOCH;
 
