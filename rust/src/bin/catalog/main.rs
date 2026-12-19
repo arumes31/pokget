@@ -1,5 +1,4 @@
 //! Go: cmd/catalog — `catalog <sync|status|verify|images> [flags]`, same flags, JSON on stdout.
-//! Migrations are not applied (the Go CLI runs golang-migrate first; that port is pending).
 #[path = "../../catalog/mod.rs"]
 mod catalog;
 #[path = "../../config.rs"]
@@ -9,6 +8,18 @@ mod config;
 #[allow(dead_code)]
 mod db;
 mod log;
+#[path = "../../migrate.rs"]
+mod migrate;
+#[path = "../../scan/fingerprint.rs"]
+#[allow(dead_code)]
+mod fingerprint;
+#[path = "../../scan/goimg.rs"]
+#[allow(dead_code)]
+mod goimg;
+/// The catalog code reaches the scan pHash as `crate::scan::*`.
+mod scan {
+    pub(crate) use super::{fingerprint, goimg};
+}
 
 use catalog::image::{ImageProcessor, ImageProcessorConfig};
 use catalog::repo::PostgresRepository;
@@ -39,6 +50,8 @@ async fn run(args: &[String]) -> Result<()> {
         return Err(usage_error());
     }
     let pool = connect().await?;
+    let migrations = std::path::absolute("migrations").map_err(|e| Error::new(format!("catalog: resolve migrations: {e}")))?;
+    migrate::apply(&pool, &migrations.to_string_lossy()).await.map_err(Error::new)?;
     match args[0].as_str() {
         "sync" => run_sync(&pool, &args[1..]).await,
         "status" => run_status(&pool).await,

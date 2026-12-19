@@ -1,5 +1,6 @@
 //! Go: internal/catalog/image_processor.go (download, validate, hash, content-addressed store).
-use super::phash::{self, Img};
+use super::phash;
+use crate::scan::goimg::Img;
 use super::*;
 use crate::log::{self as slog, Level};
 use std::collections::{HashMap, HashSet};
@@ -40,7 +41,7 @@ pub struct ImageProcessor {
 }
 
 fn default_hasher(img: &Img) -> Result<i64> {
-    Ok(phash::perception_hash(img))
+    Ok(crate::scan::fingerprint::perception_hash(img))
 }
 
 impl ImageProcessor {
@@ -192,7 +193,7 @@ impl ImageProcessor {
         let hasher = self.hasher;
         let data = Arc::new(data);
         let decode_data = data.clone();
-        let decoded = tokio::task::spawn_blocking(move || ::image::load_from_memory(&decode_data).map(|d| Img::from_dynamic(&d)))
+        let decoded = tokio::task::spawn_blocking(move || crate::scan::goimg::decode(&decode_data, &mime["image/".len()..]))
             .await
             .map_err(|e| perm(format!("catalog: decoding image: {e}")))?
             .map_err(|e| perm(format!("catalog: decoding image: {e}")))?;
