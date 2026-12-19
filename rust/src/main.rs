@@ -11,6 +11,7 @@ mod models;
 mod web;
 mod db;
 mod routes;
+mod scan;
 mod session;
 
 use std::time::UNIX_EPOCH;
@@ -40,6 +41,7 @@ async fn main() {
         log::error("Failed to parse templates", &[("error", &e.to_string())]);
         std::process::exit(1)
     });
+    scan::init(true);
     let state = std::sync::Arc::new(app::Inner::new(cfg.clone(), Some(db), templates, build_version("static"), "static".into()));
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", cfg.app_port)).await.expect("bind");
     log::log(log::Level::Info, "Server starting", &[("port", &cfg.app_port)]);
