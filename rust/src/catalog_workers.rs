@@ -78,7 +78,7 @@ fn dur_ms(ms: i64) -> Duration {
 pub struct CatalogHooks {
     pub on_catalog_changed: Option<Callback>,
     /// Called on the 30 s tick after image fingerprints changed; Err retries next tick.
-    pub reload_fingerprints: Option<Arc<dyn Fn() -> Result<(), String> + Send + Sync>>,
+    pub reload_fingerprints: Option<Arc<dyn Fn() -> futures_util::future::BoxFuture<'static, Result<(), String>> + Send + Sync>>,
 }
 
 /// Starts the catalog workers like cmd/rcard and returns when `shutdown` is cancelled and
@@ -180,7 +180,7 @@ pub async fn run_catalog_workers_with(app: App, shutdown: CancellationToken, hoo
                         }
                         if let Some(reload) = &reload {
                             let started = std::time::Instant::now();
-                            match reload() {
+                            match reload().await {
                                 Err(e) => {
                                     log::error("Catalog image fingerprints reload failed", &[("error", &e)]);
                                     dirty.store(true, Ordering::SeqCst);

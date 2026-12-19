@@ -289,6 +289,8 @@ enum Ctx {
     JsStr,
     /// JS value inside an event-handler attribute (HTML-escaped afterwards).
     AttrJs,
+    /// Inside a JS string literal (quote byte, escape pending) in an event-handler attribute.
+    AttrJsStr(u8, bool),
     /// Inside a comment: Go drops the output.
     Drop,
 }
@@ -368,6 +370,7 @@ fn escape(ctx: Ctx, v: &V) -> String {
         Ctx::Css => html_escape(&css_value_filter(&s)),
         Ctx::Js => js_val(v),
         Ctx::AttrJs => html_escape(&js_val(v)),
+        Ctx::AttrJsStr(..) => html_escape(&js_str(&s)),
         Ctx::JsStr => js_str(&s),
         Ctx::Drop => String::new(),
     }
@@ -578,6 +581,11 @@ fn continue_value(v: Html, c: u8) -> Html {
     let ctx = match ctx {
         Ctx::Url(_) if c == b'?' || c == b'#' => Ctx::Url(UrlPart::Query),
         Ctx::Url(UrlPart::None) if !c.is_ascii_whitespace() => Ctx::Url(UrlPart::PreQuery),
+        // Go tracks JS strings inside on* handlers and switches to jsStrEscaper there.
+        Ctx::AttrJs if c == b'\'' || c == b'"' || c == b'`' => Ctx::AttrJsStr(c, false),
+        Ctx::AttrJsStr(q, false) if c == b'\\' => Ctx::AttrJsStr(q, true),
+        Ctx::AttrJsStr(q, true) => Ctx::AttrJsStr(q, false),
+        Ctx::AttrJsStr(q, false) if c == q => Ctx::AttrJs,
         other => other,
     };
     Html::Value { tag, quote, ctx }

@@ -31,3 +31,6 @@
 {"t":"<textarea>{{.S}}</textarea><title>{{.S}}</title>","d":{"S":"<a&b>"}}
 {"t":"{{/* a comment */}}a  {{- /* trim */ -}}  b","d":{}}
 {"t":"<p>{{.Missing}}|{{.M.Missing}}</p>","d":{"M":{}}}
+{"t":"<a onclick=\"f('{{.N}}')\">x</a>","d":{"N":"');alert(1);//"}}
+{"t":"<a onclick='f(\"{{.N}}\", {{.N}})'>x</a>","d":{"N":"a\"b'c\\d"}}
+{"t":"<a onclick=\"f('a\\'b', {{.N}})\">x</a>","d":{"N":"x'y"}}

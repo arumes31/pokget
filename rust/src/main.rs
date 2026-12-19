@@ -66,13 +66,9 @@ async fn main() {
     if let Err(e) = db::seed(&db).await {
         log::error("Database seeding failed", &[("error", &e.to_string())]);
     }
-    // INTEGRATOR: initServices also builds the price clients, data sync worker, catalog
-    // repository/worker and image worker; failures there log "Initialization failed" and exit 1.
 
     let templates = gotmpl::Templates::load_dir("templates").unwrap_or_else(|e| fatal("Failed to parse templates", &e.to_string()));
     scan::init(true);
-    // INTEGRATOR: LLM service, detection pipeline and configureClaudeDetector
-    // ("Failed to configure Claude detector", exit 1) go here.
     let state = std::sync::Arc::new(app::Inner::new(cfg.clone(), Some(db.clone()), templates, build_version("static"), "static".into()));
     match scan::cards::reload(&db).await {
         Ok(n) => log::info("Database: Loaded cards into cache", &[("count", &n.to_string())]),
@@ -104,8 +100,9 @@ async fn main() {
         });
         let fp_pool = db.clone();
         // fingerprintSvc.ReloadCards: new image fingerprints reach the scanner's card cache.
-        let reload_fingerprints: std::sync::Arc<dyn Fn() -> Result<(), String> + Send + Sync> = std::sync::Arc::new(move || {
-            tokio::task::block_in_place(|| tokio::runtime::Handle::current().block_on(scan::cards::reload(&fp_pool))).map(|_| ()).map_err(|e| e.to_string())
+        let reload_fingerprints: std::sync::Arc<dyn Fn() -> futures_util::future::BoxFuture<'static, Result<(), String>> + Send + Sync> = std::sync::Arc::new(move || {
+            let pool = fp_pool.clone();
+            Box::pin(async move { scan::cards::reload(&pool).await.map(|_| ()).map_err(|e| e.to_string()) })
         });
         let hooks = catalog_workers::CatalogHooks { on_catalog_changed: Some(reload), reload_fingerprints: Some(reload_fingerprints) };
         supervisor.spawn(move |_| catalog_workers::run_catalog_workers_with(app, stop, hooks));
@@ -120,7 +117,6 @@ async fn main() {
     log::info("Shutting down server...", &[]);
     supervisor.cancel();
     worker_cancel.cancel();
-    // INTEGRATOR: dataWorker.Stop() here.
     let until = tokio::time::Instant::now() + Duration::from_secs(10);
     if tokio::time::timeout_at(until, graceful.shutdown()).await.is_err() {
         log::error("Server forced to shutdown", &[("error", "context deadline exceeded")]);
@@ -128,7 +124,6 @@ async fn main() {
     if !supervisor.wait(until).await {
         log::warn("Background workers did not stop before shutdown deadline", &[("error", "context deadline exceeded")]);
     }
-    // INTEGRATOR: dataWorker.Close() ("Data sync providers did not close cleanly") here.
     // service::audit spawns each insert, so there is no queue to drain like AuditService.CloseContext.
     log::info("Server exiting", &[]);
     db.close().await;
