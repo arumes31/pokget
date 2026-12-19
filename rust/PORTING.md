@@ -28,6 +28,7 @@ every port PR: it is the only durable record of what is done.
   proxy-trust tests ported as tables.
 - Templates: html/template escapes by context; review every `{{` inside `<script>`,
   `href`/`src`, `style`, `on*`.
+- CSRF key label is `rcard:csrf:auth` (changed by the rename PR, live since 2026-12-18; keep it).
 - DB pool: 40 open, 5 idle, 30 min lifetime, 5 min idle, readiness ping 10 s.
 
 ## Status
