@@ -2,7 +2,7 @@
 
 Build: `/harness/run-rust.sh`
 
-Passed: 41/83
+Passed: 44/83
 
 Fallback rate: not reported by this build
 
@@ -10,18 +10,17 @@ Fallback rate: not reported by this build
 
 | Cases | Id | Where | Kind |
 | ---: | --- | --- | --- |
-| 30 | `6b521040` | `body` | text |
+| 27 | `6b521040` | `body` | text |
 | 25 | `6d7a78c6` | `effects` | text |
-| 19 | `5292d578` | `status` | 200→501 |
-| 14 | `0da8054c` | `header content-type` | text |
-| 13 | `9f91c5a6` | `header cache-control` | missing key |
+| 16 | `5292d578` | `status` | 200→501 |
+| 11 | `0da8054c` | `header content-type` | text |
+| 10 | `9f91c5a6` | `header cache-control` | missing key |
 | 10 | `8cda7d2d` | `header hx-trigger` | missing key |
 | 8 | `e636aa60` | `effects` | lines missing |
 | 8 | `e0eac859` | `status` | 400→501 |
-| 4 | `7bcd38ab` | `status` | 404→501 |
 | 4 | `5a352777` | `body` | lines added |
+| 3 | `7bcd38ab` | `status` | 404→501 |
 | 3 | `5f51edc9` | `header content-type` | extra key |
-| 2 | `00c26cb1` | `header content-disposition` | missing key |
 | 1 | `3c060e98` | `status` | 204→501 |
 | 1 | `7d1c7cd4` | `status` | 415→501 |
 | 1 | `082b7342` | `header x-scan-id` | missing key |
@@ -306,116 +305,6 @@ body:
 - </body>␍
 - ␍
 - </html>␍
-+ Not implemented
-```
-
-### 032-auth-portfolio-00000000-0000-4000-8000-0000000000c1-photo
-
-Arguments: `GET /portfolio/00000000-0000-4000-8000-0000000000c1/photo`
-
-at status (404→501)
-
-status:
-
-```diff
-expected 404, got 501
-```
-
-at body, line 1, column 1, char 0: expected "⟨C⟩ard not found", got "⟨N⟩ot implemented"
-
-body:
-
-```diff
-- Card not found
-+ Not implemented
-```
-
-### 033-auth-portfolio-export
-
-Arguments: `GET /portfolio/export`
-
-at status (200→501)
-
-status:
-
-```diff
-expected 200, got 501
-```
-
-at header cache-control (missing key)
-
-header cache-control:
-
-```diff
-- no-cache, no-store, must-revalidate
-(missing)
-```
-
-at header content-disposition (missing key)
-
-header content-disposition:
-
-```diff
-- attachment; filename="rcard-vault-2026-12-19.csv"
-(missing)
-```
-
-at header content-type, line 1, column 6, char 5: expected "text/⟨c⟩sv; charset=utf-…", got "text/⟨p⟩lain; charset=ut…"
-
-header content-type:
-
-```diff
-- text/csv; charset=utf-8
-+ text/plain; charset=utf-8
-```
-
-at body, line 1, column 1, char 0: expected "⟨C⟩ard Name,Game,Se…", got "⟨N⟩ot implemented"
-
-body:
-
-```diff
-- Card Name,Game,Set,Set Code,Collector Number,Condition,Grade,Grading Company,Custom Price,Market Price,Currency,Notes,Binder,Public,Added At
-- Shanks,one_piece,Romance Dawn,,,LP,,,,230.00,EUR,,,No,[..]
-- Umbreon VMAX,pokemon,Evolving Skies,,,NM,,,,600.00,EUR,<b>escape me</b>,Holo binder,Yes,[..]
-+ Not implemented
-```
-
-### 034-auth-portfolio-editor-metadata
-
-Arguments: `GET /portfolio/editor-metadata`
-
-at status (200→501)
-
-status:
-
-```diff
-expected 200, got 501
-```
-
-at header cache-control (missing key)
-
-header cache-control:
-
-```diff
-- no-store
-(missing)
-```
-
-at header content-type, line 1, column 1, char 0: expected "⟨a⟩pplication/json", got "⟨t⟩ext/plain; chars…"
-
-header content-type:
-
-```diff
-- application/json
-+ text/plain; charset=utf-8
-```
-
-at body, line 1, column 1, char 0: expected "⟨{⟩\"currency\":\"EUR\"…", got "⟨N⟩ot implemented"
-
-body:
-
-```diff
-- {"currency":"EUR","currency_symbol":"€","binders":[{"id":"[..]","name":"Holo binder"}]}
 + Not implemented
 ```
 
@@ -2989,50 +2878,16 @@ effects:
 
 Arguments: `GET /portfolio/export`
 
-at status (200→501)
-
-status:
-
-```diff
-expected 200, got 501
-```
-
-at header cache-control (missing key)
-
-header cache-control:
-
-```diff
-- no-cache, no-store, must-revalidate
-(missing)
-```
-
-at header content-disposition (missing key)
-
-header content-disposition:
-
-```diff
-- attachment; filename="rcard-vault-2026-12-19.csv"
-(missing)
-```
-
-at header content-type, line 1, column 6, char 5: expected "text/⟨c⟩sv; charset=utf-…", got "text/⟨p⟩lain; charset=ut…"
-
-header content-type:
-
-```diff
-- text/csv; charset=utf-8
-+ text/plain; charset=utf-8
-```
-
-at body, line 1, column 1, char 0: expected "⟨C⟩ard Name,Game,Se…", got "⟨N⟩ot implemented"
+at body, line 2, column 1, char 141: expected "⟨C⟩harizard VMAX,po…", got "⟨S⟩hanks,one_piece,…"
 
 body:
 
 ```diff
-- Card Name,Game,Set,Set Code,Collector Number,Condition,Grade,Grading Company,Custom Price,Market Price,Currency,Notes,Binder,Public,Added At
+  Card Name,Game,Set,Set Code,Collector Number,Condition,Grade,Grading Company,Custom Price,Market Price,Currency,Notes,Binder,Public,Added At
 - Charizard VMAX,pokemon,Shining Fates,,,Near Mint,,,,120.50,USD,,,No,[..]
 - Shanks,one_piece,Romance Dawn,,,LP,9.5,,222.50,250.00,USD,edited,Holo binder,No,[..]
-+ Not implemented
++ Shanks,one_piece,Romance Dawn,,,LP,,,,230.00,EUR,,,No,[..]
++ Umbreon VMAX,pokemon,Evolving Skies,,,NM,,,,600.00,EUR,<b>escape me</b>,Holo binder,Yes,[..]
 ```
 
 at effects, line 3, column 31, char 88: expected "…example.test|t|1⟨7⟩1|Novice Collect…", got "…example.test|t|1⟨2⟩0|Novice Collect…"
