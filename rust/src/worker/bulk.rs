@@ -220,7 +220,7 @@ fn count<V>(i: &Index<V>) -> String {
 }
 
 #[derive(Default, Clone, Copy)]
-struct BatchResult {
+pub(crate) struct BatchResult {
     matched: i64,
     changed: i64,
 }
@@ -356,7 +356,7 @@ impl Worker {
     }
 
     /// retryOnConflict.
-    async fn retry_on_conflict<F, Fut>(&self, run: F) -> Result<i64, DbErr>
+    pub(crate) async fn retry_on_conflict<F, Fut>(&self, run: F) -> Result<i64, DbErr>
     where
         F: Fn() -> Fut,
         Fut: std::future::Future<Output = Result<i64, DbErr>>,
@@ -401,7 +401,7 @@ impl Worker {
     }
 
     /// applyRarityByCardID.
-    async fn apply_rarity_by_card_id(&self, batch: &[(String, String)]) -> Result<i64, DbErr> {
+    pub(crate) async fn apply_rarity_by_card_id(&self, batch: &[(String, String)]) -> Result<i64, DbErr> {
         if batch.is_empty() {
             return Ok(0);
         }
@@ -508,7 +508,7 @@ impl Worker {
     }
 
     /// applyPriceByCardID.
-    async fn apply_price_by_card_id(&self, batch: &[(String, f64)]) -> Result<i64, DbErr> {
+    pub(crate) async fn apply_price_by_card_id(&self, batch: &[(String, f64)]) -> Result<i64, DbErr> {
         if batch.is_empty() {
             return Ok(0);
         }
@@ -529,7 +529,7 @@ impl Worker {
     }
 
     /// retryBulkBatch: the counts of an attempt that died in its second statement are kept.
-    async fn retry_bulk_batch(&self, batch: &[Update]) -> Result<BatchResult, DbErr> {
+    pub(crate) async fn retry_bulk_batch(&self, batch: &[Update]) -> Result<BatchResult, DbErr> {
         let mut result = BatchResult::default();
         let mut last = None;
         for attempt in 0..=FX_RETRY_LIMIT {
@@ -549,7 +549,7 @@ impl Worker {
     }
 
     /// applyBulkBatch: price changes first, then the verification stamp of every match.
-    async fn apply_bulk_batch(&self, batch: &[Update]) -> (BatchResult, Option<DbErr>) {
+    pub(crate) async fn apply_bulk_batch(&self, batch: &[Update]) -> (BatchResult, Option<DbErr>) {
         if batch.is_empty() {
             return (BatchResult::default(), None);
         }
@@ -585,7 +585,7 @@ WHERE c.source_id = v.source_id
     }
 
     /// touchBulkChecks.
-    async fn touch_bulk_checks(&self, batch: &[Update]) -> Result<i64, DbErr> {
+    pub(crate) async fn touch_bulk_checks(&self, batch: &[Update]) -> Result<i64, DbErr> {
         let mut q = String::from(
             "UPDATE cards AS c
 SET price_checked_at = NOW(),

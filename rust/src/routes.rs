@@ -73,7 +73,7 @@ pub fn router(app: App) -> Router {
         .route_layer(csrf_layer())
         .route_layer(with(app.clone(), a::scan_rate_limit))
         .route_layer(with(app.clone(), a::require_api_user));
-    let price = Router::new().route("/api/cards/price", get(np())).route_layer(csrf_layer()).route_layer(with(app.clone(), a::require_api_user));
+    let price = Router::new().route("/api/cards/price", get(h::price::api_card_price)).route_layer(csrf_layer()).route_layer(with(app.clone(), a::require_api_user));
 
     Router::new()
         .route("/health/live", get(|| async { (StatusCode::NO_CONTENT, [(header::CACHE_CONTROL, "no-store")]) }))

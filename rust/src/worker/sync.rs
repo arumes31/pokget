@@ -51,7 +51,7 @@ type Row = (String, String, String, Decimal, Decimal, String, String, String, St
 
 impl Worker {
     /// trackedBatchLimit.
-    async fn tracked_batch_limit(&self) -> (i64, i64) {
+    pub(crate) async fn tracked_batch_limit(&self) -> (i64, i64) {
         let users: Result<Result<i64, _>, _> = tokio::time::timeout(
             Duration::from_secs(10),
             sqlx::query_scalar(
@@ -84,7 +84,7 @@ impl Worker {
         self.release_cycle(lease, "prices").await;
     }
 
-    async fn sync_prices_locked(&self) {
+    pub(crate) async fn sync_prices_locked(&self) {
         log::info("Starting price synchronization cycle", &[]);
         if self.clients.is_empty() {
             return log::error("Sync: price client is nil, skipping cycle", &[]);
@@ -175,7 +175,7 @@ impl Worker {
         log::info("Price synchronization cycle completed", &[]);
     }
 
-    async fn store_synced_price(&self, id: &str, usd: Decimal, eur: Decimal, valid_eur: bool, rejected: bool) -> Result<(), (&'static str, sqlx::Error)> {
+    pub(crate) async fn store_synced_price(&self, id: &str, usd: Decimal, eur: Decimal, valid_eur: bool, rejected: bool) -> Result<(), (&'static str, sqlx::Error)> {
         let mut tx = self.db.begin().await.map_err(|e| ("Failed to begin transaction for price update", e))?;
         sqlx::query(
             "UPDATE cards
@@ -197,7 +197,7 @@ impl Worker {
     }
 
     /// cleanupPriceHistory.
-    async fn cleanup_price_history(&self) {
+    pub(crate) async fn cleanup_price_history(&self) {
         let days = self.cfg.history_retention_days;
         if days <= 0 || self.token.is_cancelled() {
             return;
@@ -217,7 +217,7 @@ impl Worker {
     }
 
     /// fetchCardPrice: median of every source that answered.
-    async fn fetch_card_price(&self, card: &Card) -> Result<(f64, f64), PriceError> {
+    pub(crate) async fn fetch_card_price(&self, card: &Card) -> Result<(f64, f64), PriceError> {
         let Some(clients) = self.chain(&card.game) else {
             return Err(PriceError::other("no price source configured for game"));
         };
@@ -243,7 +243,7 @@ impl Worker {
     }
 
     /// fetchSourceWithRetry.
-    async fn fetch_source_with_retry(&self, key: &str, client: &PriceClient, card: &Card) -> Result<(f64, f64), PriceError> {
+    pub(crate) async fn fetch_source_with_retry(&self, key: &str, client: &PriceClient, card: &Card) -> Result<(f64, f64), PriceError> {
         if !self.circuit_ready(key) {
             return Err(PriceError::other("worker: provider circuit open"));
         }

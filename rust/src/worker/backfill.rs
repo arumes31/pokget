@@ -152,14 +152,14 @@ impl Worker {
     }
 
     /// markBackfillMiss.
-    async fn mark_backfill_miss(&self, card_id: &str) {
+    pub(crate) async fn mark_backfill_miss(&self, card_id: &str) {
         if let Err(e) = sqlx::query("UPDATE cards SET price_checked_at = NOW() WHERE id = $1 AND COALESCE(price_usd, 0) <= 0").bind(card_id).execute(&self.db).await {
             log::log(log::Level::Debug, "Price backfill: could not record the miss", &[("card_id", card_id), ("error", &e.to_string())]);
         }
     }
 
     /// storeBackfillPrice: true when a missing currency was filled.
-    async fn store_backfill_price(&self, card_id: &str, usd: f64, eur: f64) -> Result<bool, sqlx::Error> {
+    pub(crate) async fn store_backfill_price(&self, card_id: &str, usd: f64, eur: f64) -> Result<bool, sqlx::Error> {
         let mut tx = self.db.begin().await?;
         let r = sqlx::query(
             "
@@ -223,7 +223,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn fetch_reports_no_price_only_when_every_provider_answered() {
+    pub(crate) async fn fetch_reports_no_price_only_when_every_provider_answered() {
         let no = PriceClient::Mock(Arc::new(|_| Err(PriceError::new(Kind::NoPrice, "no price"))));
         let broken = PriceClient::Mock(Arc::new(|_| Err(PriceError::other("HTTP 500"))));
         let ok = PriceClient::Mock(Arc::new(|_| Ok((0.0, 0.9))));

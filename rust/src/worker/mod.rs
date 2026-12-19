@@ -18,6 +18,8 @@ pub mod bulk;
 pub mod matching;
 pub mod policy;
 pub mod sync;
+#[cfg(test)]
+mod dbtest;
 
 /// The Worker section of internal/config plus the checks of validateRuntimeConfig
 /// and DataSyncConfig.validate that concern prices.
@@ -101,6 +103,27 @@ impl Config {
         match checks.iter().find(|c| c.0) {
             Some((_, msg)) => Err(msg.to_string()),
             None => Ok(()),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn test_default() -> Self {
+        Config {
+            price_sync_minutes: 60,
+            requests_per_second: 0.5,
+            request_burst: 1,
+            retry_attempts: 3,
+            retry_base_delay_ms: 1000,
+            circuit_failures: 3,
+            circuit_cooldown_sec: 300,
+            max_price_ratio: 5.0,
+            history_retention_days: 730,
+            failure_path: "data/worker-failures.jsonl".into(),
+            eur_fallback: true,
+            backfill_batch: 25000,
+            backfill_rps: 6.0,
+            tracked_limit: 100,
+            bulk_interval_hours: 24,
         }
     }
 
@@ -265,23 +288,7 @@ mod tests {
 
     #[test]
     fn config_validation_matches_go() {
-        let mut c = Config {
-            price_sync_minutes: 60,
-            requests_per_second: 0.5,
-            request_burst: 1,
-            retry_attempts: 3,
-            retry_base_delay_ms: 1000,
-            circuit_failures: 3,
-            circuit_cooldown_sec: 300,
-            max_price_ratio: 5.0,
-            history_retention_days: 730,
-            failure_path: "data/worker-failures.jsonl".into(),
-            eur_fallback: true,
-            backfill_batch: 25000,
-            backfill_rps: 6.0,
-            tracked_limit: 100,
-            bulk_interval_hours: 24,
-        };
+        let mut c = Config::test_default();
         assert!(c.validate().is_ok());
         assert_eq!(c.bulk_interval(), Duration::from_secs(86400));
         c.bulk_interval_hours = 0;
